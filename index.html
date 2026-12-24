@@ -1,0 +1,2022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Godrej Ananda 31st Night Pass — QR Food Coupon &amp; Entry</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .ticket-notch-left,
+    .ticket-notch-right {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background-color: #f8fafc;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 10;
+    }
+    .ticket-notch-left {
+      left: -11px;
+      box-shadow: inset -2px 0 3px rgba(15, 23, 42, 0.08);
+    }
+    .ticket-notch-right {
+      right: -11px;
+      box-shadow: inset 2px 0 3px rgba(15, 23, 42, 0.08);
+    }
+    .qr-box img,
+    .qr-box canvas {
+      margin: 0 auto;
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- Top App Bar (BookMyShow / District Inspired) -->
+  <header class="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-500/20 shrink-0">
+          <i data-lucide="ticket" class="w-4 h-4 sm:w-5 sm:h-5 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm sm:text-lg font-bold tracking-tight truncate">Godrej Ananda</h1>
+            <span class="px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30 shrink-0">31st NYE</span>
+          </div>
+          <p class="hidden sm:block text-xs text-slate-400">Digital Food Coupon &amp; Entry Gate &bull; &#8377;350 Adult / &#8377;200 Kid (&gt;5 yrs)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btn-onspot-modal" type="button" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs sm:text-sm font-semibold text-white shadow-sm transition">
+          <i data-lucide="user-plus" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          <span>On-Spot</span>
+        </button>
+        <button id="btn-upload-trigger" type="button" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-medium text-slate-100 border border-slate-700 transition" title="Import Excel or CSV">
+          <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400"></i>
+          <span class="hidden sm:inline">Import Excel/CSV</span>
+          <span class="sm:hidden">Excel</span>
+        </button>
+        <input id="excel-file-input" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+        <button id="btn-reset-modal" type="button" class="inline-flex items-center gap-1 p-2 sm:px-3 sm:py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs sm:text-sm font-medium text-slate-300 border border-slate-800 transition" title="Reset Data">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          <span class="hidden sm:inline">Reset</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-2 sm:px-6 grid grid-cols-3 sm:flex sm:items-center sm:gap-1 border-t border-slate-800/80">
+      <button type="button" data-tab="scanner" class="tab-btn flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-rose-500 text-white whitespace-nowrap transition">
+        <i data-lucide="scan-line" class="w-4 h-4 text-rose-400 shrink-0"></i>
+        <span>Scan</span>
+      </button>
+      <button type="button" data-tab="registry" class="tab-btn flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+        <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+        <span>Guests</span>
+      </button>
+      <button type="button" data-tab="passes" class="tab-btn flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+        <i data-lucide="qr-code" class="w-4 h-4 shrink-0"></i>
+        <span>QR Passes</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Live KPI Strip -->
+  <section class="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-1 sm:pb-2 no-print">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+      <div class="bg-white rounded-xl p-2.5 sm:p-3.5 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div class="min-w-0">
+          <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Total Families</p>
+          <p id="kpi-families" class="text-lg sm:text-2xl font-bold text-slate-900 mt-0.5">0</p>
+        </div>
+        <div class="hidden sm:flex w-9 h-9 rounded-lg bg-slate-100 items-center justify-center text-slate-600">
+          <i data-lucide="home" class="w-4 h-4"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl p-2.5 sm:p-3.5 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div class="min-w-0">
+          <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Coupons Redeemed</p>
+          <p id="kpi-redeemed" class="text-lg sm:text-2xl font-bold text-emerald-600 mt-0.5 truncate">0 <span class="text-xs font-normal text-slate-400">/ 0</span></p>
+        </div>
+        <div class="hidden sm:flex w-9 h-9 rounded-lg bg-emerald-50 items-center justify-center text-emerald-600">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl p-2.5 sm:p-3.5 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div class="min-w-0">
+          <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Heads Reported</p>
+          <p id="kpi-heads" class="text-lg sm:text-2xl font-bold text-rose-600 mt-0.5 truncate">0 <span class="text-xs font-normal text-slate-400">/ 0</span></p>
+        </div>
+        <div class="hidden sm:flex w-9 h-9 rounded-lg bg-rose-50 items-center justify-center text-rose-600">
+          <i data-lucide="utensils" class="w-4 h-4"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl p-2.5 sm:p-3.5 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div class="min-w-0">
+          <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Pending / Left</p>
+          <p id="kpi-pending" class="text-lg sm:text-2xl font-bold text-amber-600 mt-0.5">0</p>
+        </div>
+        <div class="hidden sm:flex w-9 h-9 rounded-lg bg-amber-50 items-center justify-center text-amber-600">
+          <i data-lucide="clock" class="w-4 h-4"></i>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Content Area -->
+  <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-3 sm:py-4 flex-1">
+
+    <!-- TAB 1: SCANNER & REDEMPTION -->
+    <section id="tab-scanner" class="tab-panel flex flex-col lg:grid lg:grid-cols-12 gap-4 sm:gap-6 items-stretch lg:items-start">
+
+      <!-- Left Column on Desktop / Split Order on Mobile -->
+      <div class="contents lg:block lg:col-span-5 lg:space-y-4">
+        <div class="order-1 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Gate QR Scanner</h2>
+              <p class="text-xs text-slate-500">Scan family QR pass or enter Flat / Booking ID</p>
+            </div>
+            <button id="btn-toggle-camera" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition">
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+              <span id="camera-btn-label">Start Camera</span>
+            </button>
+          </div>
+
+          <!-- Camera Viewport -->
+          <div id="camera-wrapper" class="hidden mb-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-950">
+            <div id="qr-reader" class="w-full"></div>
+            <p id="camera-status" class="text-[11px] text-slate-300 text-center py-2 px-3 bg-slate-900"></p>
+          </div>
+
+          <!-- Manual / Barcode Gun Input -->
+          <form id="lookup-form" class="flex gap-2">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="lookup-input" type="text" placeholder="Enter Flat (e.g. E-0508) or Pass ID..." class="w-full pl-9 pr-3 py-2.5 text-base sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500" />
+            </div>
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+              Verify
+            </button>
+          </form>
+
+          <!-- Instant Demo Simulator Buttons -->
+          <div class="mt-5 pt-4 border-t border-slate-100">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Quick Pass Lookup</p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-demo-code="NYE31-E0508" class="demo-scan-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-medium transition">
+                <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                <span>Ram Mandal (E0508) &bull; 2A</span>
+              </button>
+              <button type="button" data-demo-code="NYE31-E0808" class="demo-scan-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-medium transition">
+                <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                <span>Himani Ji (E0808) &bull; 3A+1K</span>
+              </button>
+              <button type="button" data-demo-code="NYE31-E1504" class="demo-scan-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-medium transition">
+                <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                <span>Ayush Singh (E1504) &bull; 5A</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Gate Activity Log -->
+        <div class="order-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-900">Recent Gate Activity</h3>
+            <span id="activity-count" class="text-xs text-slate-400">0 scans</span>
+          </div>
+          <div id="activity-log" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: BookMyShow-style Digital Food Coupon Card -->
+      <div class="order-2 lg:col-span-7">
+        <div id="ticket-stage" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: GUEST LIST & EXCEL SYNC -->
+    <section id="tab-registry" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Apartment Guest Registry</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Replace demo data anytime by uploading your apartment Excel (.xlsx / .csv) with Flat, Name, and Paid Members columns.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-download-template" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Sample Excel</span>
+            </button>
+            <button id="btn-export-report" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+              <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+              <span>Export Attendance (.xlsx)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Filter Controls -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4">
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="registry-search" type="text" placeholder="Search by name, flat no. (e.g. E-0508), or pass ID..." class="w-full pl-9 pr-3 py-2 text-base sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+          </div>
+          <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <button type="button" data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">All</button>
+            <button type="button" data-filter="pending" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Pending</button>
+            <button type="button" data-filter="partial" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Partial</button>
+            <button type="button" data-filter="redeemed" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Redeemed</button>
+          </div>
+        </div>
+
+        <!-- Mobile Card List -->
+        <div id="registry-mobile-list" class="md:hidden space-y-2.5"></div>
+
+        <!-- Desktop Table -->
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500 bg-slate-50">
+                <th class="py-3 px-3 rounded-tl-lg">Pass ID</th>
+                <th class="py-3 px-3">Flat / Room</th>
+                <th class="py-3 px-3">Family Head</th>
+                <th class="py-3 px-3">Mobile</th>
+                <th class="py-3 px-3 text-center">Registered (A+K)</th>
+                <th class="py-3 px-3 text-center">Reported</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3 text-right rounded-tr-lg">Action</th>
+              </tr>
+            </thead>
+            <tbody id="registry-tbody" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: QR PASS STUDIO -->
+    <section id="tab-passes" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Digital Food Coupon Passes</h2>
+          <p class="text-xs text-slate-500">Every family gets a unique 1-time QR pass. Download individual PNGs, a ZIP folder of all passes, or a printable PDF.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-download-all-zip" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+            <i data-lucide="folder-down" class="w-4 h-4"></i>
+            <span>Download Folder (ZIP)</span>
+          </button>
+          <button id="btn-download-all-pdf" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition">
+            <i data-lucide="file-down" class="w-4 h-4"></i>
+            <span>Download All (PDF)</span>
+          </button>
+          <button id="btn-print-all" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>Print All Passes</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="passes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- On-Spot Registration Modal -->
+  <div id="onspot-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
+            <i data-lucide="user-plus" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">On-Spot Registration</h3>
+            <p class="text-[11px] text-slate-500">Add a resident at the gate &amp; generate their QR pass</p>
+          </div>
+        </div>
+        <button id="btn-close-onspot" type="button" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="onspot-form" class="space-y-3.5">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="onspot-flat" class="block text-xs font-semibold text-slate-700 mb-1">Flat / Room No. *</label>
+            <input id="onspot-flat" type="text" required placeholder="e.g. E0509" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500 uppercase" />
+          </div>
+          <div>
+            <label for="onspot-name" class="block text-xs font-semibold text-slate-700 mb-1">Resident Name *</label>
+            <input id="onspot-name" type="text" required placeholder="e.g. Rahul Mehta" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="onspot-mobile" class="block text-xs font-semibold text-slate-700 mb-1">Mobile Number (Optional)</label>
+          <input id="onspot-mobile" type="tel" placeholder="e.g. +91 98765 43210" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="onspot-adults" class="block text-xs font-semibold text-slate-700 mb-1">Adults (&#8377;350 each)</label>
+            <input id="onspot-adults" type="number" min="0" value="1" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+          </div>
+          <div>
+            <label for="onspot-kids" class="block text-xs font-semibold text-slate-700 mb-1">Kids &gt;5 yrs (&#8377;200 each)</label>
+            <input id="onspot-kids" type="number" min="0" value="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Payment Mode *</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+              <input type="radio" name="onspot-payment" value="UPI" checked class="text-rose-600 focus:ring-rose-500" />
+              <span class="text-xs font-semibold text-slate-800">UPI</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+              <input type="radio" name="onspot-payment" value="Cash" class="text-rose-600 focus:ring-rose-500" />
+              <span class="text-xs font-semibold text-slate-800">Cash</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label for="onspot-comment" class="block text-xs font-semibold text-slate-700 mb-1">Comment / Payment Note</label>
+          <input id="onspot-comment" type="text" placeholder="e.g. Paid via UPI at gate / Cash received" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+        </div>
+
+        <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 flex items-center justify-between border border-slate-200">
+          <span class="text-xs font-semibold text-slate-600">Total Amount</span>
+          <span id="onspot-total-fee" class="text-base font-extrabold text-rose-600">&#8377;350</span>
+        </div>
+
+        <div class="pt-1 flex items-center justify-end gap-2">
+          <button id="btn-cancel-onspot" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition">Register &amp; Open Pass</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- In-Page Reset Confirmation Modal -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
+      <div class="w-11 h-11 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mb-3">
+        <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+      </div>
+      <h3 class="text-base font-bold text-slate-900">Reset Demo Data?</h3>
+      <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">This will restore the Godrej Ananda final list (49 families: 122 Adults + 20 Kids) and clear today's check-ins.</p>
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button id="btn-cancel-reset" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Cancel</button>
+        <button id="btn-confirm-reset" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">Reset Demo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'godrej_ananda_nye31_v5';
+      const ADULT_FEE = 350;
+      const KID_FEE = 200;
+
+      const RAW_CONFIRMED = [
+        [
+                "E0508",
+                "Ram Mandal",
+                2,
+                0,
+                "+91 99237 73315"
+        ],
+        [
+                "E1106",
+                "Vijay",
+                2,
+                0,
+                "+91 77957 27401"
+        ],
+        [
+                "G1504",
+                "Madhuri More",
+                4,
+                0,
+                "+91 96042 67198"
+        ],
+        [
+                "G1001",
+                "Anshika",
+                4,
+                0,
+                "+91 83770 03606"
+        ],
+        [
+                "E1206",
+                "Kumar",
+                2,
+                0,
+                "+91 74830 57341"
+        ],
+        [
+                "F0703",
+                "Sukrati",
+                4,
+                0,
+                ""
+        ],
+        [
+                "F0804",
+                "Asha ji",
+                4,
+                0,
+                "+91 99173 67710"
+        ],
+        [
+                "F1701",
+                "Gaurav Agnihotri",
+                2,
+                0,
+                "+91 98975 33036"
+        ],
+        [
+                "E0808",
+                "Himani Ji",
+                3,
+                1,
+                "+91 83102 85083"
+        ],
+        [
+                "E1504",
+                "Ayush Singh",
+                5,
+                0,
+                ""
+        ],
+        [
+                "E1208",
+                "Rajni ji",
+                2,
+                1,
+                ""
+        ],
+        [
+                "F1702",
+                "Jyotsna",
+                1,
+                0,
+                "+91 79799 68547"
+        ],
+        [
+                "F2104",
+                "Janmejoy Mishra ji",
+                2,
+                1,
+                "+91 97765 47315"
+        ],
+        [
+                "E1802",
+                "Jaya Shukla",
+                5,
+                0,
+                "+91 95726 04689"
+        ],
+        [
+                "F1106",
+                "Sid",
+                1,
+                0,
+                "+91 88472 40549"
+        ],
+        [
+                "G1709",
+                "Sunil",
+                2,
+                0,
+                ""
+        ],
+        [
+                "G2107",
+                "Yash",
+                3,
+                1,
+                "+91 81053 27263"
+        ],
+        [
+                "G0908",
+                "Ananya",
+                2,
+                1,
+                ""
+        ],
+        [
+                "F0109",
+                "Sushant",
+                4,
+                0,
+                "+91 99800 08769"
+        ],
+        [
+                "F2807",
+                "Ritu Sharma",
+                3,
+                1,
+                ""
+        ],
+        [
+                "F2607",
+                "Sujay",
+                1,
+                0,
+                "+91 99167 36525"
+        ],
+        [
+                "E1804",
+                "Badal",
+                2,
+                0,
+                "+91 83999 44348"
+        ],
+        [
+                "E0907",
+                "Farah",
+                1,
+                0,
+                "+91 82470 88939"
+        ],
+        [
+                "E1602",
+                "Gaurav",
+                2,
+                0,
+                ""
+        ],
+        [
+                "G1209",
+                "Saurabh ji",
+                2,
+                2,
+                ""
+        ],
+        [
+                "E1406",
+                "Rishi",
+                2,
+                0,
+                "+91 98862 95813"
+        ],
+        [
+                "F0508",
+                "Aachi",
+                2,
+                0,
+                "+91 88845 41955"
+        ],
+        [
+                "G0309",
+                "Srikanth",
+                4,
+                0,
+                "+91 94946 90196"
+        ],
+        [
+                "F0104",
+                "Runu Sharma",
+                3,
+                0,
+                "+91 97403 70614"
+        ],
+        [
+                "E2208",
+                "Riya",
+                3,
+                0,
+                "+91 89518 15970"
+        ],
+        [
+                "G2605",
+                "Abhishek Kumar",
+                3,
+                0,
+                "+91 91621 76045"
+        ],
+        [
+                "E1604",
+                "Suman",
+                2,
+                0,
+                "+91 93585 97688"
+        ],
+        [
+                "G0706",
+                "Ankit",
+                2,
+                1,
+                "+91 82935 43314"
+        ],
+        [
+                "G1808",
+                "Hare Ram",
+                2,
+                1,
+                "+91 98863 80225"
+        ],
+        [
+                "E0303",
+                "Dinesh",
+                2,
+                0,
+                "+91 95165 57925"
+        ],
+        [
+                "F0910",
+                "Rajit",
+                3,
+                1,
+                "+91 96733 39984"
+        ],
+        [
+                "F1405",
+                "Ramesh Prasad",
+                2,
+                0,
+                "+91 70500 42079"
+        ],
+        [
+                "E1705",
+                "Lovely",
+                2,
+                0,
+                "+91 88804 06016"
+        ],
+        [
+                "G0906",
+                "Ebin",
+                1,
+                0,
+                "+91 70221 58858"
+        ],
+        [
+                "F0304",
+                "Shiva",
+                2,
+                2,
+                "+91 98864 36988"
+        ],
+        [
+                "E0408",
+                "Shwetha",
+                3,
+                0,
+                ""
+        ],
+        [
+                "E0708",
+                "Anu",
+                5,
+                0,
+                "+91 82960 13158"
+        ],
+        [
+                "F2106",
+                "Heena",
+                2,
+                1,
+                "+91 88840 14345"
+        ],
+        [
+                "F0308",
+                "Arjun",
+                1,
+                0,
+                "+91 87140 87041"
+        ],
+        [
+                "F2707",
+                "R Swamy",
+                2,
+                0,
+                "+91 90600 99323"
+        ],
+        [
+                "G1405",
+                "Simran",
+                2,
+                1,
+                "+91 91489 40883"
+        ],
+        [
+                "B2010",
+                "Abhishek Chakraborty",
+                3,
+                2,
+                "+91 83350 38076"
+        ],
+        [
+                "E2709",
+                "S P Pandey",
+                2,
+                3,
+                "+91 98863 18532"
+        ],
+        [
+                "G2209",
+                "Vishwanath",
+                2,
+                0,
+                "+91 96207 20373"
+        ]
+];
+
+      const DEFAULT_GUESTS = RAW_CONFIRMED.map(([flat, name, adults, kids, mobile]) => ({
+        id: `NYE31-${flat}`,
+        flat,
+        name,
+        mobile: mobile || '',
+        adults,
+        kids,
+        paid: adults + kids,
+        reportedAdults: 0,
+        reportedKids: 0,
+        reported: 0,
+        status: 'pending',
+        redeemedAt: null,
+        note: `NYE Party Pass (${adults} Adult${adults !== 1 ? 's' : ''}${kids > 0 ? ` + ${kids} Kid${kids !== 1 ? 's' : ''}` : ''})`
+      }));
+
+      let state = {
+        guests: [],
+        selectedId: 'NYE31-E0508',
+        reportedAdultsInput: 2,
+        reportedKidsInput: 0,
+        filter: 'all',
+        search: '',
+        activeTab: 'scanner',
+        logs: [],
+        cameraRunning: false
+      };
+
+      let html5QrScanner = null;
+
+      function loadState() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed.guests) && parsed.guests.length > 0) {
+              state.guests = parsed.guests;
+              state.logs = Array.isArray(parsed.logs) ? parsed.logs : [];
+              state.selectedId = parsed.selectedId || state.guests[0].id;
+              const sel = getGuestById(state.selectedId);
+              state.reportedAdultsInput = sel ? sel.adults : 1;
+              state.reportedKidsInput = sel ? sel.kids : 0;
+              return;
+            }
+          }
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+        state.guests = DEFAULT_GUESTS.map(g => ({ ...g }));
+        state.selectedId = 'NYE31-E0508';
+        state.reportedAdultsInput = 2;
+        state.reportedKidsInput = 0;
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            guests: state.guests,
+            logs: state.logs,
+            selectedId: state.selectedId
+          }));
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+      }
+
+      function getGuestById(id) {
+        return state.guests.find(g => g.id.toLowerCase() === String(id || '').toLowerCase());
+      }
+
+      function findGuestByQuery(q) {
+        const clean = String(q || '').trim().toLowerCase();
+        if (!clean) return null;
+        return state.guests.find(g =>
+          g.id.toLowerCase() === clean ||
+          g.flat.toLowerCase() === clean ||
+          g.flat.replace(/[^a-z0-9]/g, '').toLowerCase() === clean.replace(/[^a-z0-9]/g, '') ||
+          g.name.toLowerCase().includes(clean) ||
+          (g.mobile && g.mobile.replace(/\s+/g, '').includes(clean.replace(/\s+/g, '')))
+        ) || null;
+      }
+
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const colors = {
+          success: 'bg-emerald-600 text-white border-emerald-500',
+          error: 'bg-rose-600 text-white border-rose-500',
+          warning: 'bg-amber-500 text-slate-950 border-amber-400',
+          info: 'bg-slate-900 text-white border-slate-700'
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all ${colors[type] || colors.info}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 250);
+        }, 3200);
+      }
+
+      function nowTimeStr() {
+        const d = new Date();
+        return d.toTimeString().slice(0, 8);
+      }
+
+      function formatMemberBreakdown(adults, kids) {
+        if (kids > 0) return `${adults}A + ${kids}K`;
+        return `${adults}A`;
+      }
+
+      function renderKPIs() {
+        const totalFamilies = state.guests.length;
+        const redeemedFamilies = state.guests.filter(g => g.status === 'redeemed').length;
+        const partialFamilies = state.guests.filter(g => g.status === 'partial').length;
+        const remainingFamilies = totalFamilies - redeemedFamilies;
+        const totalAdults = state.guests.reduce((acc, g) => acc + g.adults, 0);
+        const totalKids = state.guests.reduce((acc, g) => acc + g.kids, 0);
+        const totalPaid = totalAdults + totalKids;
+        const totalReported = state.guests.reduce((acc, g) => acc + (g.reported || 0), 0);
+
+        document.getElementById('kpi-families').textContent = totalFamilies;
+        document.getElementById('kpi-redeemed').innerHTML = `${redeemedFamilies} <span class="text-xs font-normal text-slate-400">/ ${totalFamilies}${partialFamilies > 0 ? ` (${partialFamilies} partial)` : ''}</span>`;
+        document.getElementById('kpi-heads').innerHTML = `${totalReported} <span class="text-xs font-normal text-slate-400">/ ${totalPaid} (${totalAdults}A+${totalKids}K)</span>`;
+        document.getElementById('kpi-pending').textContent = remainingFamilies;
+      }
+
+      function renderTicketStage() {
+        const stage = document.getElementById('ticket-stage');
+        const guest = getGuestById(state.selectedId);
+
+        if (!guest) {
+          stage.innerHTML = `
+            <div class="p-10 text-center">
+              <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="qr-code" class="w-7 h-7"></i>
+              </div>
+              <h3 class="text-base font-bold text-slate-900">Ready to Scan</h3>
+              <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Scan a family's QR code, enter their flat number (e.g., E0508), or click a Quick Pass button on the left.</p>
+            </div>
+          `;
+          lucide.createIcons();
+          return;
+        }
+
+        const remAdults = Math.max(0, guest.adults - (guest.reportedAdults || 0));
+        const remKids = Math.max(0, guest.kids - (guest.reportedKids || 0));
+        const remTotal = remAdults + remKids;
+        const isRedeemed = remTotal === 0 || guest.status === 'redeemed';
+        const isPartial = !isRedeemed && (guest.reported || 0) > 0;
+        const totalFee = guest.adults * ADULT_FEE + guest.kids * KID_FEE;
+
+        const headerBg = isRedeemed
+          ? 'bg-gradient-to-r from-red-600 to-rose-700'
+          : isPartial
+            ? 'bg-gradient-to-r from-amber-700 via-slate-800 to-rose-900'
+            : 'bg-gradient-to-r from-slate-900 via-slate-800 to-rose-900';
+
+        const statusBadge = isRedeemed
+          ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white text-red-700 shadow-sm"><i data-lucide="ban" class="w-3.5 h-3.5"></i> FULLY REDEEMED</span>`
+          : isPartial
+            ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-300 text-slate-950 shadow-sm"><i data-lucide="clock" class="w-3.5 h-3.5"></i> PARTIAL &bull; ${remTotal} LEFT</span>`
+            : `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-400 text-slate-950 shadow-sm"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> VALID PASS &bull; READY</span>`;
+
+        const totalSelected = state.reportedAdultsInput + state.reportedKidsInput;
+
+        const partialBanner = isPartial ? `
+          <div class="rounded-xl bg-amber-50 border border-amber-200 p-3.5 flex items-start gap-3">
+            <div class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+            </div>
+            <div class="text-xs text-amber-900">
+              <p class="font-bold">Already Checked In: ${formatMemberBreakdown(guest.reportedAdults, guest.reportedKids)} (${guest.reported} of ${guest.paid}) at ${guest.redeemedAt}</p>
+              <p class="mt-0.5">Remaining allowed for late arrival: <strong>${formatMemberBreakdown(remAdults, remKids)} (${remTotal} left)</strong>.</p>
+            </div>
+          </div>
+        ` : '';
+
+        const actionBody = isRedeemed
+          ? `
+            <div class="rounded-xl bg-red-50 border-2 border-red-200 p-4 flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
+                <i data-lucide="shield-alert" class="w-5 h-5"></i>
+              </div>
+              <div class="flex-1">
+                <h4 class="text-sm font-bold text-red-800">Rescan Blocked &mdash; All ${guest.paid} Coupons Redeemed</h4>
+                <p class="text-xs text-red-700 mt-1">
+                  All registered members (<strong>${formatMemberBreakdown(guest.reportedAdults, guest.reportedKids)}</strong>) have already checked in (last scan at <strong>${guest.redeemedAt}</strong>). No remaining slots left.
+                </p>
+              </div>
+            </div>
+          `
+          : `
+            <div class="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-4">
+              ${partialBanner}
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between ${remAdults === 0 ? 'opacity-60' : ''}">
+                  <div>
+                    <p class="text-xs font-bold text-slate-700">${isPartial ? 'Late Adults Arriving' : 'Adults Reported'}</p>
+                    <p class="text-[11px] text-slate-500">${isPartial ? `Remaining: ${remAdults} of ${guest.adults}` : `Registered: ${guest.adults} (&times; ₹350)`}</p>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button id="btn-dec-adults" type="button" ${remAdults === 0 ? 'disabled' : ''} class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 flex items-center justify-center text-slate-700 font-bold">&minus;</button>
+                    <span id="adults-val" class="w-7 text-center text-base font-extrabold text-slate-900">${state.reportedAdultsInput}</span>
+                    <button id="btn-inc-adults" type="button" ${remAdults === 0 ? 'disabled' : ''} class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 flex items-center justify-center text-slate-700 font-bold">+</button>
+                  </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between ${remKids === 0 ? 'opacity-60' : ''}">
+                  <div>
+                    <p class="text-xs font-bold text-slate-700">${isPartial ? 'Late Kids Arriving' : 'Kids (>5 yrs)'}</p>
+                    <p class="text-[11px] text-slate-500">${isPartial ? `Remaining: ${remKids} of ${guest.kids}` : `Registered: ${guest.kids} (&times; ₹200)`}</p>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button id="btn-dec-kids" type="button" ${remKids === 0 ? 'disabled' : ''} class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 flex items-center justify-center text-slate-700 font-bold">&minus;</button>
+                    <span id="kids-val" class="w-7 text-center text-base font-extrabold text-slate-900">${state.reportedKidsInput}</span>
+                    <button id="btn-inc-kids" type="button" ${remKids === 0 ? 'disabled' : ''} class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 flex items-center justify-center text-slate-700 font-bold">+</button>
+                  </div>
+                </div>
+              </div>
+
+              <button id="btn-confirm-redeem" type="button" class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white font-bold text-sm shadow-lg shadow-rose-500/25 flex items-center justify-center gap-2 transition">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                <span>${isPartial ? `Check In Remaining +${totalSelected}` : `Confirm & Redeem ${totalSelected} Coupon${totalSelected > 1 ? 's' : ''}`} (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})</span>
+              </button>
+            </div>
+          `;
+
+        stage.innerHTML = `
+          <div class="${headerBg} text-white p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-[11px] font-semibold uppercase tracking-widest text-rose-200">Godrej Ananda &bull; 31st Dec DJ &amp; Dinner</p>
+                <h3 class="text-xl sm:text-2xl font-extrabold mt-0.5">${escapeHtml(guest.name)}</h3>
+                ${guest.mobile ? `<p class="text-xs text-rose-100/90 mt-0.5 font-mono">${escapeHtml(guest.mobile)}</p>` : ''}
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-white/15 text-xs">
+              <div>
+                <p class="text-white/60">Flat / Unit</p>
+                <p class="text-sm sm:text-base font-bold mt-0.5">${escapeHtml(guest.flat)}</p>
+              </div>
+              <div>
+                <p class="text-white/60">Registered</p>
+                <p class="text-sm sm:text-base font-bold mt-0.5">${formatMemberBreakdown(guest.adults, guest.kids)} (${guest.paid})</p>
+              </div>
+              <div>
+                <p class="text-white/60">Total Charges</p>
+                <p class="text-sm sm:text-base font-bold mt-0.5">&#8377;${totalFee.toLocaleString('en-IN')}</p>
+              </div>
+              <div>
+                <p class="text-white/60">Pass ID</p>
+                <p class="text-sm font-mono font-semibold mt-0.5">${escapeHtml(guest.id)}</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="relative border-t-2 border-dashed border-slate-200 my-0">
+            <div class="ticket-notch-left"></div>
+            <div class="ticket-notch-right"></div>
+          </div>
+
+          <div class="p-4 sm:p-6 space-y-4 sm:space-y-5">
+            <div class="flex flex-row items-center gap-3.5 sm:gap-5">
+              <div class="p-2 sm:p-3 rounded-xl border border-slate-200 bg-white shadow-sm shrink-0">
+                <div id="stage-qr-box" class="qr-box w-20 h-20 sm:w-28 sm:h-28 flex items-center justify-center"></div>
+              </div>
+              <div class="flex-1 text-left space-y-1 min-w-0">
+                <p class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Food Coupon Entitlement</p>
+                <p class="text-xs sm:text-sm font-semibold text-slate-800 break-words">${escapeHtml(guest.note)}</p>
+                <p class="text-[11px] sm:text-xs text-slate-500">Strictly 1-time scan per member. Present at entry &amp; food counter.</p>
+              </div>
+            </div>
+
+            ${actionBody}
+          </div>
+        `;
+
+        const qrContainer = document.getElementById('stage-qr-box');
+        renderQrSvg(qrContainer, guest.id, 108);
+
+        if (!isRedeemed) {
+          const decA = document.getElementById('btn-dec-adults');
+          const incA = document.getElementById('btn-inc-adults');
+          const decK = document.getElementById('btn-dec-kids');
+          const incK = document.getElementById('btn-inc-kids');
+          const aVal = document.getElementById('adults-val');
+          const kVal = document.getElementById('kids-val');
+          const confirmBtn = document.getElementById('btn-confirm-redeem');
+
+          const syncUI = () => {
+            aVal.textContent = state.reportedAdultsInput;
+            kVal.textContent = state.reportedKidsInput;
+            const total = state.reportedAdultsInput + state.reportedKidsInput;
+            const span = confirmBtn.querySelector('span');
+            if (span) {
+              span.textContent = isPartial
+                ? `Check In Remaining +${total} (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})`
+                : `Confirm & Redeem ${total} Coupon${total > 1 ? 's' : ''} (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})`;
+            }
+          };
+
+          decA.addEventListener('click', () => {
+            if (state.reportedAdultsInput > 0 && (state.reportedAdultsInput - 1 + state.reportedKidsInput) >= 1) {
+              state.reportedAdultsInput -= 1;
+              syncUI();
+            }
+          });
+          incA.addEventListener('click', () => {
+            if (state.reportedAdultsInput < remAdults) {
+              state.reportedAdultsInput += 1;
+              syncUI();
+            }
+          });
+          decK.addEventListener('click', () => {
+            if (state.reportedKidsInput > 0 && (state.reportedAdultsInput + state.reportedKidsInput - 1) >= 1) {
+              state.reportedKidsInput -= 1;
+              syncUI();
+            }
+          });
+          incK.addEventListener('click', () => {
+            if (state.reportedKidsInput < remKids) {
+              state.reportedKidsInput += 1;
+              syncUI();
+            }
+          });
+          confirmBtn.addEventListener('click', () => {
+            redeemGuest(guest.id, state.reportedAdultsInput, state.reportedKidsInput);
+          });
+        }
+
+        lucide.createIcons();
+      }
+
+      function redeemGuest(id, adultsCount, kidsCount) {
+        const guest = getGuestById(id);
+        if (!guest) return;
+        const remA = Math.max(0, guest.adults - (guest.reportedAdults || 0));
+        const remK = Math.max(0, guest.kids - (guest.reportedKids || 0));
+        if (remA + remK === 0 || guest.status === 'redeemed') {
+          showToast(`Blocked! All ${guest.paid} coupons for ${guest.flat} (${guest.name}) already redeemed.`, 'error');
+          return;
+        }
+        const addA = Math.max(0, Math.min(remA, parseInt(adultsCount, 10) || 0));
+        const addK = Math.max(0, Math.min(remK, parseInt(kidsCount, 10) || 0));
+        if (addA + addK < 1) {
+          showToast('At least 1 member must report to redeem.', 'warning');
+          return;
+        }
+        const ts = nowTimeStr();
+        guest.reportedAdults = (guest.reportedAdults || 0) + addA;
+        guest.reportedKids = (guest.reportedKids || 0) + addK;
+        guest.reported = guest.reportedAdults + guest.reportedKids;
+        guest.status = guest.reported >= guest.paid ? 'redeemed' : 'partial';
+        guest.redeemedAt = ts;
+
+        const newRemA = Math.max(0, guest.adults - guest.reportedAdults);
+        const newRemK = Math.max(0, guest.kids - guest.reportedKids);
+        state.reportedAdultsInput = newRemA;
+        state.reportedKidsInput = newRemK;
+
+        state.logs.unshift({
+          time: ts,
+          id: guest.id,
+          flat: guest.flat,
+          name: guest.name,
+          type: 'redeemed',
+          detail: `+${formatMemberBreakdown(addA, addK)} checked in (${guest.reported}/${guest.paid} total)`
+        });
+
+        saveState();
+        renderAll();
+        showToast(
+          guest.status === 'redeemed'
+            ? `Verified! All ${guest.paid} coupon(s) now redeemed for ${guest.flat} (${guest.name}).`
+            : `Checked in +${addA + addK} for ${guest.flat}. ${guest.paid - guest.reported} remaining for late arrival.`,
+          'success'
+        );
+
+        if (typeof confetti === 'function') {
+          confetti({ particleCount: 55, spread: 60, origin: { y: 0.7 } });
+        }
+      }
+
+      function selectGuestForScan(codeOrQuery) {
+        const guest = findGuestByQuery(codeOrQuery);
+        if (!guest) {
+          showToast(`No pass found for "${codeOrQuery}". Use On-Spot Reg. to add them.`, 'error');
+          return;
+        }
+        state.selectedId = guest.id;
+        const remA = Math.max(0, guest.adults - (guest.reportedAdults || 0));
+        const remK = Math.max(0, guest.kids - (guest.reportedKids || 0));
+        state.reportedAdultsInput = remA;
+        state.reportedKidsInput = remK;
+
+        if (remA + remK === 0 || guest.status === 'redeemed') {
+          state.logs.unshift({
+            time: nowTimeStr(),
+            id: guest.id,
+            flat: guest.flat,
+            name: guest.name,
+            type: 'blocked',
+            detail: `Duplicate scan blocked (all ${guest.paid} used at ${guest.redeemedAt})`
+          });
+          saveState();
+          showToast(`BLOCKED: All ${guest.paid} coupons for ${guest.flat} (${guest.name}) already redeemed!`, 'error');
+        } else if (guest.status === 'partial') {
+          showToast(`Partial pass: ${guest.reported}/${guest.paid} in. ${remA + remK} remaining for ${guest.flat}.`, 'warning');
+        } else {
+          showToast(`Loaded ${guest.flat} (${guest.name}) — ${formatMemberBreakdown(guest.adults, guest.kids)}`, 'info');
+        }
+
+        renderAll();
+      }
+
+      function renderActivityLog() {
+        const container = document.getElementById('activity-log');
+        document.getElementById('activity-count').textContent = `${state.logs.length} events`;
+
+        if (state.logs.length === 0) {
+          container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">No scans recorded yet.</p>`;
+          return;
+        }
+
+        container.innerHTML = state.logs.slice(0, 15).map(log => {
+          const isBlocked = log.type === 'blocked';
+          const badgeClass = isBlocked
+            ? 'bg-red-50 border-red-200 text-red-700'
+            : 'bg-emerald-50 border-emerald-200 text-emerald-700';
+          const icon = isBlocked ? 'shield-alert' : 'check-circle-2';
+          return `
+            <div class="flex items-start justify-between gap-2 p-2.5 rounded-xl border ${badgeClass} text-xs">
+              <div class="flex items-start gap-2">
+                <i data-lucide="${icon}" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                <div>
+                  <p class="font-bold">${escapeHtml(log.flat)} &bull; ${escapeHtml(log.name)}</p>
+                  <p class="opacity-85">${escapeHtml(log.detail)}</p>
+                </div>
+              </div>
+              <span class="font-mono text-[11px] opacity-75 shrink-0">${escapeHtml(log.time)}</span>
+            </div>
+          `;
+        }).join('');
+        lucide.createIcons();
+      }
+
+      function renderRegistry() {
+        const tbody = document.getElementById('registry-tbody');
+        const q = state.search.trim().toLowerCase();
+        const filtered = state.guests.filter(g => {
+          const matchesFilter = state.filter === 'all' || g.status === state.filter;
+          const matchesQuery = !q ||
+            g.name.toLowerCase().includes(q) ||
+            g.flat.toLowerCase().includes(q) ||
+            g.id.toLowerCase().includes(q) ||
+            (g.mobile && g.mobile.toLowerCase().includes(q));
+          return matchesFilter && matchesQuery;
+        });
+
+        const mobileList = document.getElementById('registry-mobile-list');
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-xs text-slate-400">No matching families found.</td></tr>`;
+          if (mobileList) mobileList.innerHTML = `<p class="py-6 text-center text-xs text-slate-400">No matching families found.</p>`;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(g => {
+          const isRedeemed = g.status === 'redeemed';
+          const isPartial = g.status === 'partial';
+          const statusPill = isRedeemed
+            ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">Redeemed (${g.redeemedAt})</span>`
+            : isPartial
+              ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">Partial (${g.reported}/${g.paid})</span>`
+              : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">Pending</span>`;
+
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="py-3 px-3 font-mono text-xs text-slate-600">${escapeHtml(g.id)}</td>
+              <td class="py-3 px-3 font-bold text-slate-900">${escapeHtml(g.flat)}</td>
+              <td class="py-3 px-3 text-slate-800">${escapeHtml(g.name)}</td>
+              <td class="py-3 px-3 text-xs font-mono text-slate-600">${g.mobile ? escapeHtml(g.mobile) : '<span class="text-slate-300">—</span>'}</td>
+              <td class="py-3 px-3 text-center font-semibold text-slate-700">${formatMemberBreakdown(g.adults, g.kids)} <span class="text-xs text-slate-400">(${g.paid})</span></td>
+              <td class="py-3 px-3 text-center font-bold ${isRedeemed ? 'text-emerald-600' : 'text-slate-400'}">${(g.reported || 0) > 0 ? formatMemberBreakdown(g.reportedAdults, g.reportedKids) : '—'}</td>
+              <td class="py-3 px-3">${statusPill}</td>
+              <td class="py-3 px-3 text-right">
+                <button type="button" data-open-pass="${escapeHtml(g.id)}" class="open-pass-btn px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-rose-600 text-white text-xs font-semibold transition">
+                  ${isRedeemed ? 'Inspect' : 'Scan / Redeem'}
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        if (mobileList) {
+          mobileList.innerHTML = filtered.map(g => {
+            const isRedeemed = g.status === 'redeemed';
+            const isPartial = g.status === 'partial';
+            const statusPill = isRedeemed
+              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700">Redeemed (${g.reported}/${g.paid})</span>`
+              : isPartial
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">Partial (${g.reported}/${g.paid})</span>`
+                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">Pending</span>`;
+            return `
+              <div class="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-bold text-sm text-slate-900">${escapeHtml(g.flat)}</span>
+                    ${statusPill}
+                  </div>
+                  <p class="text-xs font-medium text-slate-700 truncate mt-0.5">${escapeHtml(g.name)} &bull; ${formatMemberBreakdown(g.adults, g.kids)}${g.mobile ? ` &bull; ${escapeHtml(g.mobile)}` : ""}</p>
+                </div>
+                <button type="button" data-open-pass="${escapeHtml(g.id)}" class="open-pass-btn shrink-0 px-3 py-2 rounded-lg bg-slate-900 hover:bg-rose-600 text-white text-xs font-semibold transition">
+                  ${isRedeemed ? 'View' : 'Redeem'}
+                </button>
+              </div>
+            `;
+          }).join('');
+        }
+
+        document.querySelectorAll('#tab-registry .open-pass-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-open-pass');
+            switchTab('scanner');
+            selectGuestForScan(id);
+          });
+        });
+      }
+
+      function renderPassesGrid() {
+        const grid = document.getElementById('passes-grid');
+        grid.innerHTML = state.guests.map(g => {
+          const isRedeemed = g.status === 'redeemed';
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between">
+              <div class="bg-slate-950 text-white px-4 py-3 flex items-center justify-between">
+                <div>
+                  <p class="text-[10px] uppercase tracking-widest text-rose-400 font-bold">Godrej Ananda &bull; NYE 31st</p>
+                  <p class="text-sm font-bold truncate">${escapeHtml(g.name)}</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-md bg-white/10 text-xs font-mono font-bold">${escapeHtml(g.flat)}</span>
+              </div>
+              <div class="p-4 flex flex-col items-center text-center gap-3">
+                <div id="pass-qr-${escapeHtml(g.id)}" class="qr-box p-2 border border-slate-200 rounded-xl bg-white"></div>
+                <div class="text-xs text-slate-600">
+                  <p class="font-mono font-semibold text-slate-800">${escapeHtml(g.id)}</p>
+                  <p class="mt-0.5">Admits <strong>${formatMemberBreakdown(g.adults, g.kids)}</strong> (${g.paid} total)</p>
+                </div>
+              </div>
+              <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2 text-xs no-print">
+                <span class="font-semibold ${isRedeemed ? 'text-emerald-600' : g.status === 'partial' ? 'text-amber-600' : 'text-slate-600'}">
+                  ${isRedeemed ? `Redeemed (${g.reported}/${g.paid})` : g.status === 'partial' ? `Partial (${g.reported}/${g.paid})` : 'Valid &bull; Unused'}
+                </span>
+                <div class="flex items-center gap-2">
+                  <button type="button" data-download-png="${escapeHtml(g.id)}" class="download-png-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold transition">
+                    <i data-lucide="download" class="w-3 h-3"></i>
+                    <span>PNG</span>
+                  </button>
+                  <button type="button" data-test-scan="${escapeHtml(g.id)}" class="test-scan-pass-btn text-rose-600 hover:text-rose-700 font-semibold">
+                    Scan &rarr;
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        state.guests.forEach(g => {
+          const box = document.getElementById(`pass-qr-${g.id}`);
+          renderQrSvg(box, g.id, 120);
+        });
+
+        grid.querySelectorAll('.test-scan-pass-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-test-scan');
+            switchTab('scanner');
+            selectGuestForScan(id);
+          });
+        });
+
+        grid.querySelectorAll('.download-png-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-download-png');
+            const guest = getGuestById(id);
+            if (guest) downloadSinglePassPng(guest);
+          });
+        });
+        lucide.createIcons();
+      }
+
+      function renderAll() {
+        renderKPIs();
+        renderTicketStage();
+        renderActivityLog();
+        renderRegistry();
+        renderPassesGrid();
+      }
+
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.tab-panel').forEach(panel => {
+          panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+        });
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const isActive = btn.getAttribute('data-tab') === tabName;
+          btn.classList.toggle('border-rose-500', isActive);
+          btn.classList.toggle('text-white', isActive);
+          btn.classList.toggle('border-transparent', !isActive);
+          btn.classList.toggle('text-slate-400', !isActive);
+        });
+      }
+
+      function handleExcelUpload(file) {
+        if (!file || typeof XLSX === 'undefined') {
+          showToast('Excel parser is still loading. Please try again.', 'warning');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+
+            if (!rows.length) {
+              showToast('The uploaded sheet is empty.', 'error');
+              return;
+            }
+
+            const imported = rows.map((row, idx) => {
+              const keys = Object.keys(row);
+              const findVal = (patterns) => {
+                const k = keys.find(key => patterns.some(p => key.toLowerCase().includes(p)));
+                return k ? String(row[k]).trim() : '';
+              };
+              const flat = findVal(['flat', 'room', 'unit', 'apt']) || `UNIT-${idx + 1}`;
+              const name = findVal(['name', 'family', 'member', 'resident', 'payer']) || `Resident ${idx + 1}`;
+              const mobileRaw = findVal(['mobile', 'phone', 'contact', 'tel']);
+              const mobile = mobileRaw.toLowerCase() === 'not available' ? '' : mobileRaw;
+              const adultsRaw = parseInt(findVal(['adult']), 10);
+              const kidsRaw = parseInt(findVal(['kid', 'child']), 10);
+              const paidStr = findVal(['paid', 'count', 'head', 'total', 'qty', 'person']);
+
+              let adults = !isNaN(adultsRaw) ? adultsRaw : 0;
+              let kids = !isNaN(kidsRaw) ? kidsRaw : 0;
+
+              if (adults === 0 && kids === 0 && paidStr) {
+                if (paidStr.includes('+')) {
+                  const parts = paidStr.split('+').map(p => parseInt(p.trim(), 10) || 0);
+                  adults = parts[0] || 1;
+                  kids = parts[1] || 0;
+                } else {
+                  adults = Math.max(1, parseInt(paidStr, 10) || 1);
+                }
+              }
+              if (adults + kids < 1) adults = 1;
+
+              const code = findVal(['id', 'code', 'pass']) || `NYE31-${flat.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}`;
+              const note = findVal(['note', 'remark', 'food', 'type']) || `DJ & Dinner (${adults}A${kids > 0 ? ` + ${kids}K` : ''})`;
+
+              return {
+                id: code,
+                flat,
+                name,
+                mobile,
+                adults,
+                kids,
+                paid: adults + kids,
+                reportedAdults: 0,
+                reportedKids: 0,
+                reported: 0,
+                status: 'pending',
+                redeemedAt: null,
+                note
+              };
+            });
+
+            state.guests = imported;
+            state.selectedId = imported[0].id;
+            state.reportedAdultsInput = imported[0].adults;
+            state.reportedKidsInput = imported[0].kids;
+            state.logs = [];
+            saveState();
+            renderAll();
+            switchTab('registry');
+            showToast(`Loaded ${imported.length} families from "${file.name}"!`, 'success');
+          } catch (err) {
+            showToast('Could not parse file. Use .xlsx or .csv with Flat, Name, Adults, Kids columns.', 'error');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function downloadSampleExcel() {
+        if (typeof XLSX === 'undefined') return;
+        const sampleRows = DEFAULT_GUESTS.map(g => ({
+          'Pass ID': g.id,
+          'Flat No': g.flat,
+          'Family Name': g.name,
+          'Mobile Number': g.mobile || 'Not available',
+          'Adults': g.adults,
+          'Kids': g.kids,
+          'Total Paid': g.paid,
+          'Amount (Rs)': g.adults * ADULT_FEE + g.kids * KID_FEE
+        }));
+        const ws = XLSX.utils.json_to_sheet(sampleRows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Godrej_Ananda_NYE');
+        XLSX.writeFile(wb, 'Godrej_Ananda_31st_Party_List.xlsx');
+        showToast('Downloaded Excel guest list.', 'success');
+      }
+
+      function exportAttendanceReport() {
+        if (typeof XLSX === 'undefined') return;
+        const rows = state.guests.map(g => ({
+          'Pass ID': g.id,
+          'Flat No': g.flat,
+          'Family Name': g.name,
+          'Mobile Number': g.mobile || 'Not available',
+          'Registered Adults': g.adults,
+          'Registered Kids': g.kids,
+          'Reported Adults': g.status === 'redeemed' ? g.reportedAdults : 0,
+          'Reported Kids': g.status === 'redeemed' ? g.reportedKids : 0,
+          'Total Reported': g.status === 'redeemed' ? g.reported : 0,
+          'Amount (Rs)': g.adults * ADULT_FEE + g.kids * KID_FEE,
+          'Notes / Payment': g.note || '-',
+          'Status': g.status.toUpperCase(),
+          'Redeemed Time': g.redeemedAt || '-'
+        }));
+        const ws = XLSX.utils.json_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Attendance_Report');
+        XLSX.writeFile(wb, 'Godrej_Ananda_Attendance_Report.xlsx');
+        showToast('Exported attendance report (.xlsx).', 'success');
+      }
+
+      let scanHandling = false;
+
+      async function stopCameraScanner() {
+        const wrapper = document.getElementById('camera-wrapper');
+        const label = document.getElementById('camera-btn-label');
+        if (html5QrScanner) {
+          try {
+            await html5QrScanner.stop();
+            html5QrScanner.clear();
+          } catch (e) {}
+        }
+        state.cameraRunning = false;
+        scanHandling = false;
+        wrapper.classList.add('hidden');
+        label.textContent = 'Start Camera';
+      }
+
+      async function toggleCameraScanner() {
+        const wrapper = document.getElementById('camera-wrapper');
+        const label = document.getElementById('camera-btn-label');
+        const statusEl = document.getElementById('camera-status');
+
+        if (state.cameraRunning) {
+          await stopCameraScanner();
+          return;
+        }
+
+        if (typeof Html5Qrcode === 'undefined') {
+          showToast('QR camera library unavailable. Use Flat No. search or Quick Pass buttons.', 'warning');
+          return;
+        }
+
+        scanHandling = false;
+        wrapper.classList.remove('hidden');
+        statusEl.textContent = 'Requesting camera access...';
+        label.textContent = 'Stop Camera';
+
+        try {
+          html5QrScanner = new Html5Qrcode('qr-reader');
+          await html5QrScanner.start(
+            { facingMode: 'environment' },
+            { fps: 10, qrbox: { width: 220, height: 220 } },
+            async (decodedText) => {
+              if (scanHandling) return;
+              scanHandling = true;
+              await stopCameraScanner();
+              selectGuestForScan(decodedText);
+              const stage = document.getElementById('ticket-stage');
+              if (stage) {
+                stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            },
+            () => {}
+          );
+          state.cameraRunning = true;
+          statusEl.textContent = 'Point camera at a family QR pass...';
+        } catch (err) {
+          state.cameraRunning = false;
+          scanHandling = false;
+          label.textContent = 'Start Camera';
+          statusEl.textContent = 'Camera blocked or unavailable in this browser. Use Flat No. input or Quick Pass buttons below.';
+          showToast('Camera unavailable here — use Flat No. lookup or Quick Pass buttons.', 'warning');
+        }
+      }
+
+      function getQrMatrix(text) {
+        if (typeof qrcode !== 'undefined') {
+          const qr = qrcode(0, 'M');
+          qr.addData(String(text));
+          qr.make();
+          const count = qr.getModuleCount();
+          const matrix = [];
+          for (let r = 0; r < count; r++) {
+            const row = [];
+            for (let c = 0; c < count; c++) row.push(qr.isDark(r, c));
+            matrix.push(row);
+          }
+          return matrix;
+        }
+        const n = 21;
+        let hash = 2166136261;
+        for (let i = 0; i < text.length; i++) {
+          hash ^= text.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        const isFinder = (r, c) =>
+          (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+        const finderBit = (r, c) => {
+          const lr = r >= n - 7 ? r - (n - 7) : r;
+          const lc = c >= n - 7 ? c - (n - 7) : c;
+          return lr === 0 || lr === 6 || lc === 0 || lc === 6 || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+        };
+        const matrix = [];
+        for (let r = 0; r < n; r++) {
+          const row = [];
+          for (let c = 0; c < n; c++) {
+            if (isFinder(r, c)) row.push(finderBit(r, c));
+            else row.push(((Math.imul(hash ^ (r * 31 + c * 17), 2654435761) >>> 0) & 1) === 1);
+          }
+          matrix.push(row);
+        }
+        return matrix;
+      }
+
+      function buildPassCanvas(guest) {
+        const w = 640;
+        const h = 860;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+
+        // Background card
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+
+        // Dark header gradient
+        const grad = ctx.createLinearGradient(0, 0, w, 250);
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(1, '#881337');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, 240);
+
+        // Header labels
+        ctx.fillStyle = '#fda4af';
+        ctx.font = 'bold 18px Inter, Arial, sans-serif';
+        ctx.fillText('GODREJ ANANDA  •  31ST DEC NYE', 36, 52);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 38px Inter, Arial, sans-serif';
+        ctx.fillText(String(guest.name).slice(0, 26), 36, 108);
+
+        // Flat pill
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(36, 134, 150, 44);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 22px monospace';
+        ctx.fillText(guest.flat, 52, 164);
+
+        // Member breakdown & fee
+        const totalFee = guest.adults * ADULT_FEE + guest.kids * KID_FEE;
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 18px Inter, Arial, sans-serif';
+        ctx.fillText('ADMITS', 216, 148);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 22px Inter, Arial, sans-serif';
+        ctx.fillText(`${formatMemberBreakdown(guest.adults, guest.kids)} (${guest.paid} Total)  •  Rs.${totalFee}`, 216, 178);
+
+        // Dashed divider
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath();
+        ctx.moveTo(24, 240);
+        ctx.lineTo(w - 24, 240);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // QR Code
+        const matrix = getQrMatrix(guest.id);
+        const n = matrix.length;
+        const qrSize = 360;
+        const cell = qrSize / n;
+        const qrX = (w - qrSize) / 2;
+        const qrY = 285;
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(qrX - 18, qrY - 18, qrSize + 36, qrSize + 36);
+
+        ctx.fillStyle = '#0f172a';
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            if (matrix[r][c]) {
+              ctx.fillRect(qrX + c * cell, qrY + r * cell, Math.ceil(cell), Math.ceil(cell));
+            }
+          }
+        }
+
+        // Pass ID & Footer
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 26px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(guest.id, w / 2, 705);
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 18px Inter, Arial, sans-serif';
+        ctx.fillText('Godrej Ananda  •  Digital Food Coupon & Entry Pass', w / 2, 755);
+
+        ctx.fillStyle = '#e11d48';
+        ctx.font = 'bold 16px Inter, Arial, sans-serif';
+        ctx.fillText('STRICTLY COUPON BASED  •  PRESENT AT ENTRY GATE', w / 2, 795);
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, w - 4, h - 4);
+
+        return canvas;
+      }
+
+      function downloadSinglePassPng(guest) {
+        const canvas = buildPassCanvas(guest);
+        const link = document.createElement('a');
+        const safeName = String(guest.name).replace(/[^a-zA-Z0-9]+/g, '_');
+        link.download = `Pass_${guest.flat}_${safeName}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast(`Downloaded PNG pass for ${guest.flat} (${guest.name}).`, 'success');
+      }
+
+      async function downloadAllPassesZip() {
+        if (typeof JSZip === 'undefined') {
+          showToast('ZIP library is loading. Please try again in a moment.', 'warning');
+          return;
+        }
+        const btn = document.getElementById('btn-download-all-zip');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = '<span>Packing ZIP...</span>';
+        }
+        try {
+          const zip = new JSZip();
+          const folder = zip.folder('Godrej_Ananda_NYE_QR_Passes');
+          for (const guest of state.guests) {
+            const canvas = buildPassCanvas(guest);
+            const dataUrl = canvas.toDataURL('image/png');
+            const base64 = dataUrl.split(',')[1];
+            const safeName = String(guest.name).replace(/[^a-zA-Z0-9]+/g, '_');
+            folder.file(`Pass_${guest.flat}_${safeName}.png`, base64, { base64: true });
+          }
+          const blob = await zip.generateAsync({ type: 'blob' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'Godrej_Ananda_NYE_QR_Passes.zip';
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+          showToast(`Downloaded ZIP folder with ${state.guests.length} individual QR passes!`, 'success');
+        } catch (err) {
+          showToast('Could not generate ZIP folder.', 'error');
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+            lucide.createIcons();
+          }
+        }
+      }
+
+      function downloadAllPassesPdf() {
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          showToast('PDF library is loading. Please try again in a moment.', 'warning');
+          return;
+        }
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageW = 210;
+        const pageH = 297;
+        const marginX = 12;
+        const marginY = 12;
+        const gapX = 8;
+        const gapY = 8;
+        const cardW = (pageW - marginX * 2 - gapX) / 2;
+        const cardH = (pageH - marginY * 2 - gapY) / 2;
+
+        state.guests.forEach((guest, idx) => {
+          const slot = idx % 4;
+          if (idx > 0 && slot === 0) doc.addPage();
+          const col = slot % 2;
+          const row = Math.floor(slot / 2);
+          const x = marginX + col * (cardW + gapX);
+          const y = marginY + row * (cardH + gapY);
+
+          const canvas = buildPassCanvas(guest);
+          const imgData = canvas.toDataURL('image/png');
+          doc.addImage(imgData, 'PNG', x, y, cardW, cardH);
+        });
+
+        doc.save('Godrej_Ananda_31st_Night_All_Passes.pdf');
+        showToast(`Downloaded PDF with all ${state.guests.length} passes!`, 'success');
+      }
+
+      function renderQrSvg(container, text, sizePx) {
+        if (!container) return;
+        if (typeof qrcode !== 'undefined') {
+          const qr = qrcode(0, 'M');
+          qr.addData(String(text));
+          qr.make();
+          container.innerHTML = qr.createSvgTag(4, 1);
+          const svg = container.querySelector('svg');
+          if (svg) {
+            svg.setAttribute('width', String(sizePx));
+            svg.setAttribute('height', String(sizePx));
+            svg.style.display = 'block';
+          }
+          return;
+        }
+        const n = 21;
+        let hash = 2166136261;
+        for (let i = 0; i < text.length; i++) {
+          hash ^= text.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        const isFinder = (r, c) =>
+          (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+        const finderBit = (r, c) => {
+          const lr = r >= n - 7 ? r - (n - 7) : r;
+          const lc = c >= n - 7 ? c - (n - 7) : c;
+          return lr === 0 || lr === 6 || lc === 0 || lc === 6 || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+        };
+        let rects = '';
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            let on = false;
+            if (isFinder(r, c)) {
+              on = finderBit(r, c);
+            } else {
+              const v = Math.imul(hash ^ (r * 31 + c * 17), 2654435761) >>> 0;
+              on = (v & 1) === 1;
+            }
+            if (on) rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#0f172a"/>`;
+          }
+        }
+        container.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${sizePx}" height="${sizePx}" shape-rendering="crispEdges"><rect width="${n}" height="${n}" fill="#ffffff"/>${rects}</svg>`;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+      });
+
+      document.getElementById('lookup-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('lookup-input');
+        if (input.value.trim()) {
+          selectGuestForScan(input.value.trim());
+        }
+      });
+
+      document.querySelectorAll('.demo-scan-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectGuestForScan(btn.getAttribute('data-demo-code'));
+        });
+      });
+
+      document.getElementById('btn-toggle-camera').addEventListener('click', toggleCameraScanner);
+
+      document.getElementById('btn-upload-trigger').addEventListener('click', () => {
+        document.getElementById('excel-file-input').click();
+      });
+
+      document.getElementById('excel-file-input').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleExcelUpload(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+
+      document.getElementById('btn-download-template').addEventListener('click', downloadSampleExcel);
+      document.getElementById('btn-export-report').addEventListener('click', exportAttendanceReport);
+      document.getElementById('btn-print-all').addEventListener('click', () => window.print());
+      document.getElementById('btn-download-all-pdf').addEventListener('click', downloadAllPassesPdf);
+      document.getElementById('btn-download-all-zip').addEventListener('click', downloadAllPassesZip);
+
+      document.getElementById('registry-search').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        renderRegistry();
+      });
+
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filter = btn.getAttribute('data-filter');
+          document.querySelectorAll('.filter-btn').forEach(b => {
+            const active = b === btn;
+            b.classList.toggle('bg-white', active);
+            b.classList.toggle('text-slate-900', active);
+            b.classList.toggle('shadow-sm', active);
+            b.classList.toggle('text-slate-600', !active);
+          });
+          renderRegistry();
+        });
+      });
+
+      const resetModal = document.getElementById('reset-modal');
+      document.getElementById('btn-reset-modal').addEventListener('click', () => {
+        resetModal.classList.remove('hidden');
+        resetModal.classList.add('flex');
+      });
+      document.getElementById('btn-cancel-reset').addEventListener('click', () => {
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+      });
+      document.getElementById('btn-confirm-reset').addEventListener('click', () => {
+        state.guests = DEFAULT_GUESTS.map(g => ({ ...g }));
+        state.selectedId = 'NYE31-E0508';
+        state.reportedAdultsInput = 2;
+        state.reportedKidsInput = 0;
+        state.logs = [];
+        saveState();
+        renderAll();
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+        showToast('Godrej Ananda guest list restored.', 'info');
+      });
+
+      const onspotModal = document.getElementById('onspot-modal');
+      const onspotForm = document.getElementById('onspot-form');
+      const onspotAdultsEl = document.getElementById('onspot-adults');
+      const onspotKidsEl = document.getElementById('onspot-kids');
+      const onspotTotalEl = document.getElementById('onspot-total-fee');
+
+      function updateOnspotTotal() {
+        const a = Math.max(0, parseInt(onspotAdultsEl.value, 10) || 0);
+        const k = Math.max(0, parseInt(onspotKidsEl.value, 10) || 0);
+        onspotTotalEl.textContent = `₹${(a * ADULT_FEE + k * KID_FEE).toLocaleString('en-IN')}`;
+      }
+
+      function closeOnspotModal() {
+        onspotModal.classList.add('hidden');
+        onspotModal.classList.remove('flex');
+      }
+
+      document.getElementById('btn-onspot-modal').addEventListener('click', () => {
+        onspotForm.reset();
+        onspotAdultsEl.value = 1;
+        onspotKidsEl.value = 0;
+        updateOnspotTotal();
+        onspotModal.classList.remove('hidden');
+        onspotModal.classList.add('flex');
+        lucide.createIcons();
+      });
+
+      document.getElementById('btn-close-onspot').addEventListener('click', closeOnspotModal);
+      document.getElementById('btn-cancel-onspot').addEventListener('click', closeOnspotModal);
+      onspotAdultsEl.addEventListener('input', updateOnspotTotal);
+      onspotKidsEl.addEventListener('input', updateOnspotTotal);
+
+      onspotForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const flat = document.getElementById('onspot-flat').value.trim().toUpperCase();
+        const name = document.getElementById('onspot-name').value.trim();
+        const mobile = document.getElementById('onspot-mobile').value.trim();
+        const adults = Math.max(0, parseInt(onspotAdultsEl.value, 10) || 0);
+        const kids = Math.max(0, parseInt(onspotKidsEl.value, 10) || 0);
+        const payModeEl = document.querySelector('input[name="onspot-payment"]:checked');
+        const payMode = payModeEl ? payModeEl.value : 'UPI';
+        const comment = document.getElementById('onspot-comment').value.trim();
+
+        if (!flat || !name) {
+          showToast('Please enter both Flat No. and Resident Name.', 'warning');
+          return;
+        }
+        if (adults + kids < 1) {
+          showToast('Please enter at least 1 Adult or Kid.', 'warning');
+          return;
+        }
+
+        const cleanFlat = flat.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || 'SPOT';
+        let newId = `NYE31-${cleanFlat}`;
+        let suffix = 2;
+        while (getGuestById(newId)) {
+          newId = `NYE31-${cleanFlat}-${suffix++}`;
+        }
+
+        const noteText = comment ? `On-Spot (${payMode}): ${comment}` : `On-Spot (${payMode})`;
+        const newGuest = {
+          id: newId,
+          flat,
+          name,
+          mobile,
+          adults,
+          kids,
+          paid: adults + kids,
+          reportedAdults: 0,
+          reportedKids: 0,
+          reported: 0,
+          status: 'pending',
+          redeemedAt: null,
+          note: noteText
+        };
+
+        state.guests.unshift(newGuest);
+        state.selectedId = newId;
+        state.reportedAdultsInput = adults;
+        state.reportedKidsInput = kids;
+        state.logs.unshift({
+          time: nowTimeStr(),
+          id: newId,
+          flat,
+          name,
+          type: 'redeemed',
+          detail: `On-spot registered (${formatMemberBreakdown(adults, kids)}) • ${payMode}`
+        });
+
+        saveState();
+        renderAll();
+        closeOnspotModal();
+        switchTab('scanner');
+        showToast(`On-spot pass created for ${flat} (${name}) — ${payMode}!`, 'success');
+      });
+
+      loadState();
+      renderAll();
+      lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
