@@ -916,13 +916,20 @@
       function findGuestByQuery(q) {
         const clean = String(q || '').trim().toLowerCase();
         if (!clean) return null;
-        return state.guests.find(g =>
-          g.id.toLowerCase() === clean ||
-          g.flat.toLowerCase() === clean ||
-          g.flat.replace(/[^a-z0-9]/g, '').toLowerCase() === clean.replace(/[^a-z0-9]/g, '') ||
-          g.name.toLowerCase().includes(clean) ||
-          (g.mobile && g.mobile.replace(/\s+/g, '').includes(clean.replace(/\s+/g, '')))
-        ) || null;
+        const alnum = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+        // "E909" / "E-909" / "e 0909" -> "e0909" (flats are a letter + 4 digits)
+        const padFlat = s => { const m = alnum(s).match(/^([a-z])(\d{1,4})$/); return m ? m[1] + m[2].padStart(4, '0') : alnum(s); };
+        const qFlat = padFlat(clean);
+        const digits = clean.replace(/\D/g, '');
+        // Exact matches first, so a partial name never shadows the right family
+        return state.guests.find(g => g.id.toLowerCase() === clean)
+          || state.guests.find(g => g.flat.toLowerCase() === clean || alnum(g.flat) === qFlat)
+          || state.guests.find(g => g.name.toLowerCase() === clean)
+          || state.guests.find(g => g.name.toLowerCase().split(/\s+/).includes(clean))
+          || state.guests.find(g => g.name.toLowerCase().startsWith(clean))
+          || state.guests.find(g => g.name.toLowerCase().includes(clean))
+          || (digits.length >= 6 ? state.guests.find(g => g.mobile && g.mobile.replace(/\D/g, '').includes(digits)) : null)
+          || null;
       }
 
       function showToast(message, type = 'info') {
@@ -1565,9 +1572,9 @@
           'Mobile Number': g.mobile || 'Not available',
           'Registered Adults': g.adults,
           'Registered Kids': g.kids,
-          'Reported Adults': g.status === 'redeemed' ? g.reportedAdults : 0,
-          'Reported Kids': g.status === 'redeemed' ? g.reportedKids : 0,
-          'Total Reported': g.status === 'redeemed' ? g.reported : 0,
+          'Reported Adults': g.reportedAdults || 0,
+          'Reported Kids': g.reportedKids || 0,
+          'Total Reported': g.reported || 0,
           'Amount (Rs)': g.adults * ADULT_FEE + g.kids * KID_FEE,
           'Notes / Payment': g.note || '-',
           'Status': g.status.toUpperCase(),
