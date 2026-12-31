@@ -927,12 +927,19 @@
         snacks: { key: 'snacks', label: 'Snacks', upper: 'SNACKS', icon: '🍿', color: '#d97706', light: '#fef3c7', text: '#78350f' },
         dinner: { key: 'dinner', label: 'Dinner', upper: 'DINNER', icon: '🍽️', color: '#4338ca', light: '#e0e7ff', text: '#1e1b4b' }
       };
-      const MEAL_FIELDS = ['reportedAdults', 'reportedKids', 'reported', 'status', 'redeemedAt'];
+      const MEAL_FIELDS = ['reportedAdults', 'reportedKids', 'reported', 'status', 'redeemedAt', 'visits'];
       state.meal = 'snacks';
-      function blankMeal() { return { reportedAdults: 0, reportedKids: 0, reported: 0, status: 'pending', redeemedAt: null }; }
+      function blankMeal() { return { reportedAdults: 0, reportedKids: 0, reported: 0, status: 'pending', redeemedAt: null, visits: 0 }; }
+      // SNACKS = unlimited visits (never blocked, counts every serving). DINNER = one plate per person, then blocked.
+      function isUnlimited(m) { return (m || state.meal) === 'snacks'; }
       function ensureMeals(g) {
         if (!g.meals || typeof g.meals !== 'object') g.meals = {};
         Object.keys(MEALS).forEach(m => { if (!g.meals[m]) g.meals[m] = blankMeal(); });
+        const sn = g.meals.snacks;
+        if (sn.visits === undefined || sn.visits === null) {       // data recorded before snacks became unlimited
+          sn.visits = (sn.reported || 0) > 0 ? 1 : 0;
+          sn.status = sn.visits > 0 ? 'visited' : 'pending';
+        }
       }
       // The top-level reported*/status fields always mirror the ACTIVE meal, so all scan logic works per meal.
       function stashActiveMeal() {
@@ -951,7 +958,8 @@
         state.guests.forEach(g => {
           const r = (g.meals && g.meals[m]) || blankMeal();
           heads += r.reported || 0; adults += r.reportedAdults || 0; kids += r.reportedKids || 0; paid += g.paid;
-          if (r.status === 'redeemed') done++; else if (r.status === 'partial') partial++;
+          if (isUnlimited(m)) { if ((r.visits || 0) > 0) done++; partial += (r.visits || 0); }
+          else if (r.status === 'redeemed') done++; else if (r.status === 'partial') partial++;
         });
         return { heads, adults, kids, done, partial, paid, families: state.guests.length };
       }
@@ -962,8 +970,8 @@
         applyActiveMeal();
         const sel = getGuestById(state.selectedId);
         if (sel) {
-          state.reportedAdultsInput = Math.max(0, sel.adults - (sel.reportedAdults || 0));
-          state.reportedKidsInput = Math.max(0, sel.kids - (sel.reportedKids || 0));
+          state.reportedAdultsInput = isUnlimited() ? sel.adults : Math.max(0, sel.adults - (sel.reportedAdults || 0));
+          state.reportedKidsInput = isUnlimited() ? sel.kids : Math.max(0, sel.kids - (sel.reportedKids || 0));
         }
         saveState();
         renderAll();
@@ -1011,7 +1019,7 @@
           title: `Give ${M.upper} to ${a + k} ${a + k === 1 ? 'person' : 'people'}?`,
           bodyHtml: `<p class="text-base font-extrabold text-slate-900">${escapeHtml(guest.name)} &bull; ${escapeHtml(guest.flat)}</p>
             <p class="mt-1">Now: <strong>${a} Adult${a !== 1 ? 's' : ''}${k ? ` + ${k} Kid${k !== 1 ? 's' : ''}` : ''}</strong></p>
-            <p class="mt-1 text-xs text-slate-500">${M.label} for this pass: ${before} of ${guest.paid} given &rarr; <strong>${after} of ${guest.paid}</strong> after this</p>`,
+            <p class="mt-1 text-xs text-slate-500">${isUnlimited() ? `Snacks visit #${(guest.visits || 0) + 1} &bull; servings so far ${before} &rarr; <strong>${after}</strong> after this (unlimited)` : `${M.label} for this pass: ${before} of ${guest.paid} given &rarr; <strong>${after} of ${guest.paid}</strong> after this`}</p>`,
           yesText: `Yes, give ${M.upper} (${a + k})`,
           color: M.color
         });
@@ -1053,13 +1061,18 @@
         r.reportedAdults = Math.max(0, (r.reportedAdults || 0) - entry.undo.addA);
         r.reportedKids = Math.max(0, (r.reportedKids || 0) - entry.undo.addK);
         r.reported = r.reportedAdults + r.reportedKids;
-        r.status = r.reported === 0 ? 'pending' : (r.reported >= guest.paid ? 'redeemed' : 'partial');
+        if (isUnlimited(entry.undo.meal)) {
+          r.visits = Math.max(0, (r.visits || 0) - 1);
+          r.status = r.visits > 0 ? 'visited' : 'pending';
+        } else {
+          r.status = r.reported === 0 ? 'pending' : (r.reported >= guest.paid ? 'redeemed' : 'partial');
+        }
         r.redeemedAt = r.reported === 0 ? null : entry.undo.prevRedeemedAt;
         entry.undone = true;
         applyActiveMeal();
         if (state.selectedId === guest.id) {
-          state.reportedAdultsInput = Math.max(0, guest.adults - (guest.reportedAdults || 0));
-          state.reportedKidsInput = Math.max(0, guest.kids - (guest.reportedKids || 0));
+          state.reportedAdultsInput = isUnlimited() ? guest.adults : Math.max(0, guest.adults - (guest.reportedAdults || 0));
+          state.reportedKidsInput = isUnlimited() ? guest.kids : Math.max(0, guest.kids - (guest.reportedKids || 0));
         }
         state.logs.unshift({ time: nowTimeStr(), id: guest.id, flat: guest.flat, name: guest.name, type: 'undo', meal: entry.undo.meal,
           detail: `${M.upper}: undid ${formatMemberBreakdown(entry.undo.addA, entry.undo.addK)} (now ${r.reported}/${guest.paid})` });
@@ -1086,8 +1099,11 @@
               ${active ? `<span class="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full" style="background:#ffffff;color:${M.color}">SCANNING NOW</span>`
                        : `<span class="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full" style="background:${M.light};color:${M.text}">Tap to switch</span>`}
             </div>
+            ${isUnlimited(M.key) ? `
+            <p class="mt-1.5 text-xl sm:text-3xl font-extrabold leading-none"><span id="meal-heads-${M.key}">${st.heads}</span><span class="text-xs sm:text-sm font-semibold" style="opacity:.75"> servings</span></p>
+            <p class="mt-1 text-[11px] sm:text-xs font-medium" style="opacity:.85">${st.adults}A + ${st.kids}K &bull; ${st.partial} visits &bull; ${st.done}/${st.families} families came &bull; unlimited</p>` : `
             <p class="mt-1.5 text-xl sm:text-3xl font-extrabold leading-none"><span id="meal-heads-${M.key}">${st.heads}</span><span class="text-xs sm:text-sm font-semibold" style="opacity:.75"> / ${st.paid} served</span></p>
-            <p class="mt-1 text-[11px] sm:text-xs font-medium" style="opacity:.85">${st.adults}A + ${st.kids}K &bull; ${st.done}/${st.families} families done${st.partial ? ` &bull; ${st.partial} partial` : ''}${M.key === 'dinner' ? ' &bull; for caterer' : ''}</p>`;
+            <p class="mt-1 text-[11px] sm:text-xs font-medium" style="opacity:.85">${st.adults}A + ${st.kids}K &bull; ${st.done}/${st.families} families done${st.partial ? ` &bull; ${st.partial} partial` : ''} &bull; 1 plate each &bull; for caterer</p>`}`;
         });
       }
 
@@ -1103,6 +1119,7 @@
           ensureMeals(g);
           Object.keys(MEALS).forEach(m => {
             const r = g.meals[m];
+            if (isUnlimited(m)) { r.status = (r.visits || 0) > 0 ? 'visited' : 'pending'; return; }
             r.reportedAdults = Math.min(r.reportedAdults || 0, g.adults);
             r.reportedKids = Math.min(r.reportedKids || 0, g.kids);
             r.reported = r.reportedAdults + r.reportedKids;
@@ -1224,6 +1241,16 @@
         document.getElementById('kpi-redeemed').previousElementSibling.textContent = `${M.label}: Families Done`;
         document.getElementById('kpi-heads').previousElementSibling.textContent = `${M.label}: Heads Served`;
         document.getElementById('kpi-pending').previousElementSibling.textContent = `${M.label}: Families Left`;
+        if (isUnlimited()) {
+          const st = mealStats('snacks');
+          document.getElementById('kpi-redeemed').previousElementSibling.textContent = 'Snacks: Families Came';
+          document.getElementById('kpi-heads').previousElementSibling.textContent = 'Snacks: Total Servings';
+          document.getElementById('kpi-pending').previousElementSibling.textContent = 'Snacks: Total Visits';
+          document.getElementById('kpi-redeemed').innerHTML = `${st.done} <span class="text-xs font-normal text-slate-400">/ ${totalFamilies}</span>`;
+          document.getElementById('kpi-heads').innerHTML = `${st.heads} <span class="text-xs font-normal text-slate-400">(${st.adults}A+${st.kids}K) &bull; ${totalPaid} registered</span>`;
+          document.getElementById('kpi-pending').textContent = st.partial;
+          return;
+        }
         document.getElementById('kpi-redeemed').innerHTML = `${redeemedFamilies} <span class="text-xs font-normal text-slate-400">/ ${totalFamilies}${partialFamilies > 0 ? ` (${partialFamilies} partial)` : ''}</span>`;
         document.getElementById('kpi-heads').innerHTML = `${totalReported} <span class="text-xs font-normal text-slate-400">/ ${totalPaid} (${totalAdults}A+${totalKids}K)</span>`;
         document.getElementById('kpi-pending').textContent = remainingFamilies;
@@ -1247,11 +1274,13 @@
           return;
         }
 
-        const remAdults = Math.max(0, guest.adults - (guest.reportedAdults || 0));
-        const remKids = Math.max(0, guest.kids - (guest.reportedKids || 0));
+        const unl = isUnlimited();
+        const remAdults = unl ? guest.adults : Math.max(0, guest.adults - (guest.reportedAdults || 0));
+        const remKids = unl ? guest.kids : Math.max(0, guest.kids - (guest.reportedKids || 0));
         const remTotal = remAdults + remKids;
-        const isRedeemed = remTotal === 0 || guest.status === 'redeemed';
-        const isPartial = !isRedeemed && (guest.reported || 0) > 0;
+        const isRedeemed = !unl && (remTotal === 0 || guest.status === 'redeemed');
+        const isPartial = !unl && !isRedeemed && (guest.reported || 0) > 0;
+        const visitNo = (guest.visits || 0) + 1;
         const totalFee = guest.adults * ADULT_FEE + guest.kids * KID_FEE;
 
         const headerBg = isRedeemed
@@ -1264,11 +1293,18 @@
           ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white text-red-700 shadow-sm"><i data-lucide="ban" class="w-3.5 h-3.5"></i> ${curMeal().upper} &bull; FULLY REDEEMED</span>`
           : isPartial
             ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-300 text-slate-950 shadow-sm"><i data-lucide="clock" class="w-3.5 h-3.5"></i> ${curMeal().upper} PARTIAL &bull; ${remTotal} LEFT</span>`
-            : `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-400 text-slate-950 shadow-sm"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> VALID PASS &bull; READY</span>`;
+            : unl
+              ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-400 text-slate-950 shadow-sm"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> VALID PASS &bull; SNACKS VISIT #${visitNo}</span>`
+              : `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-400 text-slate-950 shadow-sm"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> VALID PASS &bull; READY</span>`;
 
         const totalSelected = state.reportedAdultsInput + state.reportedKidsInput;
 
-        const partialBanner = isPartial ? `
+        const snacksBanner = unl ? `
+          <div class="rounded-xl p-3.5 text-xs" style="background:${MEALS.snacks.light};color:${MEALS.snacks.text}">
+            <p class="font-bold">Snacks are unlimited: this family can come any number of times.</p>
+            <p class="mt-0.5">${(guest.visits || 0) > 0 ? `So far: <strong>${guest.reported} servings in ${guest.visits} visit${guest.visits !== 1 ? 's' : ''}</strong> (last at ${guest.redeemedAt}).` : 'First snacks visit.'} Choose how many came <strong>this time</strong>.</p>
+          </div>` : '';
+        const partialBanner = unl ? snacksBanner : isPartial ? `
           <div class="rounded-xl bg-amber-50 border border-amber-200 p-3.5 flex items-start gap-3">
             <div class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
               <i data-lucide="user-plus" class="w-4 h-4"></i>
@@ -1325,7 +1361,7 @@
 
               <button id="btn-confirm-redeem" type="button" style="background:${curMeal().color}" class="w-full py-3.5 px-5 rounded-xl text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition">
                 <i data-lucide="check-circle-2" class="w-5 h-5"></i>
-                <span>${curMeal().icon} ${isPartial ? `${curMeal().upper}: Give Remaining +${totalSelected}` : `Give ${curMeal().upper} to ${totalSelected}`} (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})</span>
+                <span>${curMeal().icon} ${unl ? `Give SNACKS to ${totalSelected} (visit #${visitNo})` : isPartial ? `${curMeal().upper}: Give Remaining +${totalSelected}` : `Give ${curMeal().upper} to ${totalSelected}`} (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})</span>
               </button>
             </div>
           `;
@@ -1406,7 +1442,9 @@
             const total = state.reportedAdultsInput + state.reportedKidsInput;
             const span = confirmBtn.querySelector('span');
             if (span) {
-              span.textContent = `${curMeal().icon} ` + (isPartial
+              span.textContent = `${curMeal().icon} ` + (unl
+                ? `Give SNACKS to ${total} (visit #${visitNo}) (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})`
+                : isPartial
                 ? `${curMeal().upper}: Give Remaining +${total} (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})`
                 : `Give ${curMeal().upper} to ${total} (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})`);
             }
@@ -1447,9 +1485,10 @@
       function redeemGuest(id, adultsCount, kidsCount) {
         const guest = getGuestById(id);
         if (!guest) return;
-        const remA = Math.max(0, guest.adults - (guest.reportedAdults || 0));
-        const remK = Math.max(0, guest.kids - (guest.reportedKids || 0));
-        if (remA + remK === 0 || guest.status === 'redeemed') {
+        const unl = isUnlimited();
+        const remA = unl ? guest.adults : Math.max(0, guest.adults - (guest.reportedAdults || 0));
+        const remK = unl ? guest.kids : Math.max(0, guest.kids - (guest.reportedKids || 0));
+        if (!unl && (remA + remK === 0 || guest.status === 'redeemed')) {
           showToast(`Blocked! ${curMeal().label} already given to all ${guest.paid} for ${guest.flat} (${guest.name}).`, 'error');
           return;
         }
@@ -1464,11 +1503,17 @@
         guest.reportedAdults = (guest.reportedAdults || 0) + addA;
         guest.reportedKids = (guest.reportedKids || 0) + addK;
         guest.reported = guest.reportedAdults + guest.reportedKids;
-        guest.status = guest.reported >= guest.paid ? 'redeemed' : 'partial';
         guest.redeemedAt = ts;
-
-        const newRemA = Math.max(0, guest.adults - guest.reportedAdults);
-        const newRemK = Math.max(0, guest.kids - guest.reportedKids);
+        let newRemA, newRemK;
+        if (unl) {
+          guest.visits = (guest.visits || 0) + 1;
+          guest.status = 'visited';
+          newRemA = guest.adults; newRemK = guest.kids;
+        } else {
+          guest.status = guest.reported >= guest.paid ? 'redeemed' : 'partial';
+          newRemA = Math.max(0, guest.adults - guest.reportedAdults);
+          newRemK = Math.max(0, guest.kids - guest.reportedKids);
+        }
         state.reportedAdultsInput = newRemA;
         state.reportedKidsInput = newRemK;
 
@@ -1479,14 +1524,18 @@
           name: guest.name,
           type: 'redeemed',
           meal: state.meal,
-          undo: { meal: state.meal, addA, addK, prevRedeemedAt },
-          detail: `${curMeal().upper}: +${formatMemberBreakdown(addA, addK)} given (${guest.reported}/${guest.paid} total)`
+          undo: { meal: state.meal, addA, addK, prevRedeemedAt, visit: unl },
+          detail: unl
+            ? `SNACKS visit #${guest.visits}: +${formatMemberBreakdown(addA, addK)} (total ${guest.reported} servings)`
+            : `${curMeal().upper}: +${formatMemberBreakdown(addA, addK)} given (${guest.reported}/${guest.paid} total)`
         });
 
         saveState();
         renderAll();
         showToast(
-          guest.status === 'redeemed'
+          unl
+            ? `SNACKS visit #${guest.visits} for ${guest.flat}: +${addA + addK} (total ${guest.reported} servings).`
+            : guest.status === 'redeemed'
             ? `${curMeal().upper} done! All ${guest.paid} served for ${guest.flat} (${guest.name}).`
             : `${curMeal().upper}: +${addA + addK} served for ${guest.flat}. ${guest.paid - guest.reported} remaining for later.`,
           'success'
@@ -1505,12 +1554,15 @@
           return;
         }
         state.selectedId = guest.id;
-        const remA = Math.max(0, guest.adults - (guest.reportedAdults || 0));
-        const remK = Math.max(0, guest.kids - (guest.reportedKids || 0));
+        const unl = isUnlimited();
+        const remA = unl ? guest.adults : Math.max(0, guest.adults - (guest.reportedAdults || 0));
+        const remK = unl ? guest.kids : Math.max(0, guest.kids - (guest.reportedKids || 0));
         state.reportedAdultsInput = remA;
         state.reportedKidsInput = remK;
 
-        if (remA + remK === 0 || guest.status === 'redeemed') {
+        if (unl) {
+          showToast(`SNACKS: loaded ${guest.flat} (${guest.name}) — visit #${(guest.visits || 0) + 1}${(guest.visits || 0) ? `, ${guest.reported} served so far` : ''}`, 'info');
+        } else if (remA + remK === 0 || guest.status === 'redeemed') {
           state.logs.unshift({
             time: nowTimeStr(),
             id: guest.id,
@@ -1847,7 +1899,8 @@
             'Amount (Rs)': g.adults * ADULT_FEE + g.kids * KID_FEE,
             'Snacks Adults': sn.reportedAdults || 0,
             'Snacks Kids': sn.reportedKids || 0,
-            'Snacks Total': sn.reported || 0,
+            'Snacks Total Servings': sn.reported || 0,
+            'Snacks Visits': sn.visits || 0,
             'Snacks Status': String(sn.status || 'pending').toUpperCase(),
             'Snacks Time': sn.redeemedAt || '-',
             'Dinner Adults': dn.reportedAdults || 0,
@@ -1863,7 +1916,7 @@
         const S = mealStats('snacks'), D = mealStats('dinner');
         const summary = XLSX.utils.json_to_sheet([
           { 'Meal': 'DINNER (for caterer)', 'Adults Served': D.adults, 'Kids Served': D.kids, 'Total Served': D.heads, 'Registered': D.paid, 'Families Fully Done': D.done, 'Families Partial': D.partial, 'Families': D.families },
-          { 'Meal': 'SNACKS', 'Adults Served': S.adults, 'Kids Served': S.kids, 'Total Served': S.heads, 'Registered': S.paid, 'Families Fully Done': S.done, 'Families Partial': S.partial, 'Families': S.families }
+          { 'Meal': 'SNACKS (unlimited visits)', 'Adults Served': S.adults, 'Kids Served': S.kids, 'Total Served': S.heads, 'Registered': S.paid, 'Families Fully Done': `${S.done} families came`, 'Families Partial': `${S.partial} visits`, 'Families': S.families }
         ]);
         XLSX.utils.book_append_sheet(wb, summary, 'Meal_Summary');
         XLSX.utils.book_append_sheet(wb, ws, 'Attendance_Report');
