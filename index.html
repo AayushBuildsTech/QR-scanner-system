@@ -414,7 +414,7 @@
         <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
       </div>
       <h3 class="text-base font-bold text-slate-900">Erase ALL Snacks &amp; Dinner counts?</h3>
-      <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">This restores the final list (61 families: 145 Adults + 24 Kids) and <strong class="text-red-700">permanently clears every snacks and dinner check-in on this phone</strong>. Do not do this during the event.</p>
+      <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">This restores the final list (63 families: 160 Adults + 26 Kids) and <strong class="text-red-700">permanently clears every snacks and dinner check-in on this phone</strong>. Do not do this during the event.</p>
       <label class="block mt-3 text-xs font-semibold text-slate-700">Type <span class="font-mono text-red-700">RESET</span> to confirm</label>
       <input id="reset-confirm-input" type="text" autocomplete="off" autocapitalize="characters" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-base font-mono" placeholder="RESET" />
       <div class="mt-5 flex items-center justify-end gap-2">
@@ -718,7 +718,7 @@
         [
                 "E0408",
                 "Shwetha",
-                3,
+                13,
                 0,
                 ""
         ],
@@ -809,7 +809,7 @@
         [
                 "B2205",
                 "Abhijit Kar",
-                1,
+                2,
                 1,
                 "+91 99168 30650"
         ],
@@ -874,6 +874,20 @@
                 "Zareen Taj",
                 1,
                 0,
+                ""
+        ],
+        [
+                "C0401",
+                "Parvez",
+                1,
+                1,
+                "+91 97389 27426"
+        ],
+        [
+                "G1109",
+                "Nusaiba",
+                3,
+                1,
                 ""
         ]
 ];
@@ -1077,16 +1091,41 @@
         });
       }
 
+      // Bump LIST_VERSION whenever the guest list changes. Phones merge the new list into their saved data,
+      // keeping every snacks/dinner check-in already recorded (no data loss on event day).
+      const LIST_VERSION = '2026-12-31-1418';
+      function mergeWithDefaults(savedGuests) {
+        const byId = new Map(savedGuests.map(g => [g.id, g]));
+        const merged = DEFAULT_GUESTS.map(d => {
+          const old = byId.get(d.id);
+          byId.delete(d.id);
+          const g = { ...d, meals: old && old.meals ? old.meals : undefined };
+          ensureMeals(g);
+          Object.keys(MEALS).forEach(m => {
+            const r = g.meals[m];
+            r.reportedAdults = Math.min(r.reportedAdults || 0, g.adults);
+            r.reportedKids = Math.min(r.reportedKids || 0, g.kids);
+            r.reported = r.reportedAdults + r.reportedKids;
+            r.status = r.reported === 0 ? 'pending' : (r.reported >= g.paid ? 'redeemed' : 'partial');
+            if (r.reported === 0) r.redeemedAt = null;
+          });
+          return g;
+        });
+        byId.forEach(g => { ensureMeals(g); merged.push(g); });   // keep on-spot registrations
+        return merged;
+      }
+
       function loadState() {
         try {
           const saved = localStorage.getItem(STORAGE_KEY);
           if (saved) {
             const parsed = JSON.parse(saved);
             if (Array.isArray(parsed.guests) && parsed.guests.length > 0) {
-              state.guests = parsed.guests;
+              state.guests = parsed.listVersion === LIST_VERSION ? parsed.guests : mergeWithDefaults(parsed.guests);
               state.logs = Array.isArray(parsed.logs) ? parsed.logs : [];
               state.meal = MEALS[parsed.meal] ? parsed.meal : 'snacks';
               applyActiveMeal();
+              if (parsed.listVersion !== LIST_VERSION) saveState();
               state.selectedId = parsed.selectedId || state.guests[0].id;
               const sel = getGuestById(state.selectedId);
               state.reportedAdultsInput = sel ? sel.adults : 1;
@@ -1111,7 +1150,8 @@
             guests: state.guests,
             logs: state.logs,
             selectedId: state.selectedId,
-            meal: state.meal
+            meal: state.meal,
+            listVersion: LIST_VERSION
           }));
         } catch (e) {
           // Ignore storage restrictions
@@ -2202,7 +2242,7 @@
         const ok = await askConfirm({
           strip: 'REPLACE GUEST LIST',
           title: 'Replace the whole guest list?',
-          bodyHtml: `<p>Importing <strong>${escapeHtml(f.name)}</strong> replaces all 61 families and <strong class="text-red-700">clears every snacks and dinner check-in</strong> on this phone.</p>`,
+          bodyHtml: `<p>Importing <strong>${escapeHtml(f.name)}</strong> replaces all 63 families and <strong class="text-red-700">clears every snacks and dinner check-in</strong> on this phone.</p>`,
           yesText: 'Yes, replace',
           color: '#b91c1c'
         });
