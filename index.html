@@ -106,6 +106,14 @@
     </div>
   </header>
 
+  <!-- Meal Mode Switch: Snacks / Dinner are tracked separately -->
+  <section id="meal-switch" class="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3 sm:pt-4 no-print">
+    <div class="grid grid-cols-2 gap-2 sm:gap-3">
+      <button type="button" id="meal-btn-snacks" data-meal="snacks" class="meal-btn text-left rounded-2xl p-3 sm:p-4 border-2 transition"></button>
+      <button type="button" id="meal-btn-dinner" data-meal="dinner" class="meal-btn text-left rounded-2xl p-3 sm:p-4 border-2 transition"></button>
+    </div>
+  </section>
+
   <!-- Live KPI Strip -->
   <section class="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-1 sm:pb-2 no-print">
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
@@ -233,7 +241,7 @@
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
-            <h2 class="text-base font-bold text-slate-900">Apartment Guest Registry</h2>
+            <h2 class="text-base font-bold text-slate-900">Apartment Guest Registry <span id="registry-meal-label" class="ml-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold text-white align-middle"></span></h2>
             <p class="text-xs text-slate-500 mt-0.5">Replace demo data anytime by uploading your apartment Excel (.xlsx / .csv) with Flat, Name, and Paid Members columns.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -416,7 +424,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'godrej_ananda_nye31_v8';
+      const STORAGE_KEY = 'godrej_ananda_nye31_v9';
       const ADULT_FEE = 350;
       const KID_FEE = 200;
 
@@ -880,6 +888,76 @@
 
       let html5QrScanner = null;
 
+      // ---- Snacks & Dinner are separate coupons: each family has its own counter per meal ----
+      const MEALS = {
+        snacks: { key: 'snacks', label: 'Snacks', upper: 'SNACKS', icon: '🍿', color: '#d97706', light: '#fef3c7', text: '#78350f' },
+        dinner: { key: 'dinner', label: 'Dinner', upper: 'DINNER', icon: '🍽️', color: '#4338ca', light: '#e0e7ff', text: '#1e1b4b' }
+      };
+      const MEAL_FIELDS = ['reportedAdults', 'reportedKids', 'reported', 'status', 'redeemedAt'];
+      state.meal = 'snacks';
+      function blankMeal() { return { reportedAdults: 0, reportedKids: 0, reported: 0, status: 'pending', redeemedAt: null }; }
+      function ensureMeals(g) {
+        if (!g.meals || typeof g.meals !== 'object') g.meals = {};
+        Object.keys(MEALS).forEach(m => { if (!g.meals[m]) g.meals[m] = blankMeal(); });
+      }
+      // The top-level reported*/status fields always mirror the ACTIVE meal, so all scan logic works per meal.
+      function stashActiveMeal() {
+        state.guests.forEach(g => {
+          ensureMeals(g);
+          const b = blankMeal();
+          MEAL_FIELDS.forEach(f => { g.meals[state.meal][f] = (g[f] === undefined ? b[f] : g[f]); });
+        });
+      }
+      function applyActiveMeal() {
+        state.guests.forEach(g => { ensureMeals(g); MEAL_FIELDS.forEach(f => { g[f] = g.meals[state.meal][f]; }); });
+      }
+      function curMeal() { return MEALS[state.meal] || MEALS.snacks; }
+      function mealStats(m) {
+        let heads = 0, adults = 0, kids = 0, done = 0, partial = 0, paid = 0;
+        state.guests.forEach(g => {
+          const r = (g.meals && g.meals[m]) || blankMeal();
+          heads += r.reported || 0; adults += r.reportedAdults || 0; kids += r.reportedKids || 0; paid += g.paid;
+          if (r.status === 'redeemed') done++; else if (r.status === 'partial') partial++;
+        });
+        return { heads, adults, kids, done, partial, paid, families: state.guests.length };
+      }
+      function switchMeal(m) {
+        if (!MEALS[m] || m === state.meal) return;
+        stashActiveMeal();
+        state.meal = m;
+        applyActiveMeal();
+        const sel = getGuestById(state.selectedId);
+        if (sel) {
+          state.reportedAdultsInput = Math.max(0, sel.adults - (sel.reportedAdults || 0));
+          state.reportedKidsInput = Math.max(0, sel.kids - (sel.reportedKids || 0));
+        }
+        saveState();
+        renderAll();
+        showToast(`Now scanning for ${MEALS[m].upper}. ${MEALS[m].label} is counted separately.`, 'info');
+      }
+      function renderMealSwitch() {
+        stashActiveMeal();
+        Object.values(MEALS).forEach(M => {
+          const btn = document.getElementById(`meal-btn-${M.key}`);
+          if (!btn) return;
+          const st = mealStats(M.key);
+          const active = state.meal === M.key;
+          btn.style.background = active ? M.color : '#ffffff';
+          btn.style.borderColor = active ? M.color : '#e2e8f0';
+          btn.style.color = active ? '#ffffff' : '#0f172a';
+          btn.style.boxShadow = active ? `0 0 0 4px ${M.light}` : 'none';
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-base sm:text-xl font-extrabold tracking-wide">${M.icon} ${M.upper}</span>
+              ${active ? `<span class="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full" style="background:#ffffff;color:${M.color}">SCANNING NOW</span>`
+                       : `<span class="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full" style="background:${M.light};color:${M.text}">Tap to switch</span>`}
+            </div>
+            <p class="mt-1.5 text-xl sm:text-3xl font-extrabold leading-none"><span id="meal-heads-${M.key}">${st.heads}</span><span class="text-xs sm:text-sm font-semibold" style="opacity:.75"> / ${st.paid} served</span></p>
+            <p class="mt-1 text-[11px] sm:text-xs font-medium" style="opacity:.85">${st.adults}A + ${st.kids}K &bull; ${st.done}/${st.families} families done${st.partial ? ` &bull; ${st.partial} partial` : ''}${M.key === 'dinner' ? ' &bull; for caterer' : ''}</p>`;
+        });
+      }
+
       function loadState() {
         try {
           const saved = localStorage.getItem(STORAGE_KEY);
@@ -888,6 +966,8 @@
             if (Array.isArray(parsed.guests) && parsed.guests.length > 0) {
               state.guests = parsed.guests;
               state.logs = Array.isArray(parsed.logs) ? parsed.logs : [];
+              state.meal = MEALS[parsed.meal] ? parsed.meal : 'snacks';
+              applyActiveMeal();
               state.selectedId = parsed.selectedId || state.guests[0].id;
               const sel = getGuestById(state.selectedId);
               state.reportedAdultsInput = sel ? sel.adults : 1;
@@ -899,17 +979,20 @@
           // Ignore storage restrictions
         }
         state.guests = DEFAULT_GUESTS.map(g => ({ ...g }));
+        state.guests.forEach(ensureMeals);
         state.selectedId = 'NYE31-E0508';
         state.reportedAdultsInput = 2;
         state.reportedKidsInput = 0;
       }
 
       function saveState() {
+        stashActiveMeal();
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
             guests: state.guests,
             logs: state.logs,
-            selectedId: state.selectedId
+            selectedId: state.selectedId,
+            meal: state.meal
           }));
         } catch (e) {
           // Ignore storage restrictions
@@ -978,6 +1061,10 @@
         const totalReported = state.guests.reduce((acc, g) => acc + (g.reported || 0), 0);
 
         document.getElementById('kpi-families').textContent = totalFamilies;
+        const M = curMeal();
+        document.getElementById('kpi-redeemed').previousElementSibling.textContent = `${M.label}: Families Done`;
+        document.getElementById('kpi-heads').previousElementSibling.textContent = `${M.label}: Heads Served`;
+        document.getElementById('kpi-pending').previousElementSibling.textContent = `${M.label}: Families Left`;
         document.getElementById('kpi-redeemed').innerHTML = `${redeemedFamilies} <span class="text-xs font-normal text-slate-400">/ ${totalFamilies}${partialFamilies > 0 ? ` (${partialFamilies} partial)` : ''}</span>`;
         document.getElementById('kpi-heads').innerHTML = `${totalReported} <span class="text-xs font-normal text-slate-400">/ ${totalPaid} (${totalAdults}A+${totalKids}K)</span>`;
         document.getElementById('kpi-pending').textContent = remainingFamilies;
@@ -1015,9 +1102,9 @@
             : 'bg-gradient-to-r from-slate-900 via-slate-800 to-rose-900';
 
         const statusBadge = isRedeemed
-          ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white text-red-700 shadow-sm"><i data-lucide="ban" class="w-3.5 h-3.5"></i> FULLY REDEEMED</span>`
+          ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white text-red-700 shadow-sm"><i data-lucide="ban" class="w-3.5 h-3.5"></i> ${curMeal().upper} &bull; FULLY REDEEMED</span>`
           : isPartial
-            ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-300 text-slate-950 shadow-sm"><i data-lucide="clock" class="w-3.5 h-3.5"></i> PARTIAL &bull; ${remTotal} LEFT</span>`
+            ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-300 text-slate-950 shadow-sm"><i data-lucide="clock" class="w-3.5 h-3.5"></i> ${curMeal().upper} PARTIAL &bull; ${remTotal} LEFT</span>`
             : `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-400 text-slate-950 shadow-sm"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> VALID PASS &bull; READY</span>`;
 
         const totalSelected = state.reportedAdultsInput + state.reportedKidsInput;
@@ -1028,7 +1115,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </div>
             <div class="text-xs text-amber-900">
-              <p class="font-bold">Already Checked In: ${formatMemberBreakdown(guest.reportedAdults, guest.reportedKids)} (${guest.reported} of ${guest.paid}) at ${guest.redeemedAt}</p>
+              <p class="font-bold">${curMeal().label} already given: ${formatMemberBreakdown(guest.reportedAdults, guest.reportedKids)} (${guest.reported} of ${guest.paid}) at ${guest.redeemedAt}</p>
               <p class="mt-0.5">Remaining allowed for late arrival: <strong>${formatMemberBreakdown(remAdults, remKids)} (${remTotal} left)</strong>.</p>
             </div>
           </div>
@@ -1041,9 +1128,9 @@
                 <i data-lucide="shield-alert" class="w-5 h-5"></i>
               </div>
               <div class="flex-1">
-                <h4 class="text-sm font-bold text-red-800">Rescan Blocked &mdash; All ${guest.paid} Coupons Redeemed</h4>
+                <h4 class="text-sm font-bold text-red-800">Rescan Blocked &mdash; ${curMeal().label} already collected for all ${guest.paid}</h4>
                 <p class="text-xs text-red-700 mt-1">
-                  All registered members (<strong>${formatMemberBreakdown(guest.reportedAdults, guest.reportedKids)}</strong>) have already checked in (last scan at <strong>${guest.redeemedAt}</strong>). No remaining slots left.
+                  All registered members (<strong>${formatMemberBreakdown(guest.reportedAdults, guest.reportedKids)}</strong>) have already collected <strong>${curMeal().label}</strong> (last scan at <strong>${guest.redeemedAt}</strong>). No ${curMeal().label.toLowerCase()} left on this pass.
                 </p>
               </div>
             </div>
@@ -1077,9 +1164,9 @@
                 </div>
               </div>
 
-              <button id="btn-confirm-redeem" type="button" class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white font-bold text-sm shadow-lg shadow-rose-500/25 flex items-center justify-center gap-2 transition">
+              <button id="btn-confirm-redeem" type="button" style="background:${curMeal().color}" class="w-full py-3.5 px-5 rounded-xl text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition">
                 <i data-lucide="check-circle-2" class="w-5 h-5"></i>
-                <span>${isPartial ? `Check In Remaining +${totalSelected}` : `Confirm & Redeem ${totalSelected} Coupon${totalSelected > 1 ? 's' : ''}`} (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})</span>
+                <span>${curMeal().icon} ${isPartial ? `${curMeal().upper}: Give Remaining +${totalSelected}` : `Give ${curMeal().upper} to ${totalSelected}`} (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})</span>
               </button>
             </div>
           `;
@@ -1135,6 +1222,13 @@
           </div>
         `;
 
+        const Mb = curMeal();
+        stage.insertAdjacentHTML('afterbegin', `
+          <div id="stage-meal-banner" style="background:${Mb.color}" class="text-white px-5 py-2.5 flex items-center justify-between gap-2">
+            <span class="text-sm sm:text-base font-extrabold tracking-wider">${Mb.icon} ${Mb.upper} COUNTER</span>
+            <span class="text-[11px] sm:text-xs font-semibold" style="opacity:.9">Only ${Mb.label.toLowerCase()} is recorded on this screen</span>
+          </div>`);
+
         const qrContainer = document.getElementById('stage-qr-box');
         renderQrSvg(qrContainer, guest.id, 108);
 
@@ -1153,9 +1247,9 @@
             const total = state.reportedAdultsInput + state.reportedKidsInput;
             const span = confirmBtn.querySelector('span');
             if (span) {
-              span.textContent = isPartial
-                ? `Check In Remaining +${total} (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})`
-                : `Confirm & Redeem ${total} Coupon${total > 1 ? 's' : ''} (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})`;
+              span.textContent = `${curMeal().icon} ` + (isPartial
+                ? `${curMeal().upper}: Give Remaining +${total} (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})`
+                : `Give ${curMeal().upper} to ${total} (${formatMemberBreakdown(state.reportedAdultsInput, state.reportedKidsInput)})`);
             }
           };
 
@@ -1197,7 +1291,7 @@
         const remA = Math.max(0, guest.adults - (guest.reportedAdults || 0));
         const remK = Math.max(0, guest.kids - (guest.reportedKids || 0));
         if (remA + remK === 0 || guest.status === 'redeemed') {
-          showToast(`Blocked! All ${guest.paid} coupons for ${guest.flat} (${guest.name}) already redeemed.`, 'error');
+          showToast(`Blocked! ${curMeal().label} already given to all ${guest.paid} for ${guest.flat} (${guest.name}).`, 'error');
           return;
         }
         const addA = Math.max(0, Math.min(remA, parseInt(adultsCount, 10) || 0));
@@ -1224,15 +1318,16 @@
           flat: guest.flat,
           name: guest.name,
           type: 'redeemed',
-          detail: `+${formatMemberBreakdown(addA, addK)} checked in (${guest.reported}/${guest.paid} total)`
+          meal: state.meal,
+          detail: `${curMeal().upper}: +${formatMemberBreakdown(addA, addK)} given (${guest.reported}/${guest.paid} total)`
         });
 
         saveState();
         renderAll();
         showToast(
           guest.status === 'redeemed'
-            ? `Verified! All ${guest.paid} coupon(s) now redeemed for ${guest.flat} (${guest.name}).`
-            : `Checked in +${addA + addK} for ${guest.flat}. ${guest.paid - guest.reported} remaining for late arrival.`,
+            ? `${curMeal().upper} done! All ${guest.paid} served for ${guest.flat} (${guest.name}).`
+            : `${curMeal().upper}: +${addA + addK} served for ${guest.flat}. ${guest.paid - guest.reported} remaining for later.`,
           'success'
         );
 
@@ -1260,14 +1355,15 @@
             flat: guest.flat,
             name: guest.name,
             type: 'blocked',
-            detail: `Duplicate scan blocked (all ${guest.paid} used at ${guest.redeemedAt})`
+            meal: state.meal,
+            detail: `${curMeal().upper}: duplicate scan blocked (all ${guest.paid} served at ${guest.redeemedAt})`
           });
           saveState();
-          showToast(`BLOCKED: All ${guest.paid} coupons for ${guest.flat} (${guest.name}) already redeemed!`, 'error');
+          showToast(`BLOCKED: ${curMeal().label} already given to all ${guest.paid} for ${guest.flat} (${guest.name})!`, 'error');
         } else if (guest.status === 'partial') {
-          showToast(`Partial pass: ${guest.reported}/${guest.paid} in. ${remA + remK} remaining for ${guest.flat}.`, 'warning');
+          showToast(`${curMeal().upper} partial: ${guest.reported}/${guest.paid} served. ${remA + remK} remaining for ${guest.flat}.`, 'warning');
         } else {
-          showToast(`Loaded ${guest.flat} (${guest.name}) — ${formatMemberBreakdown(guest.adults, guest.kids)}`, 'info');
+          showToast(`${curMeal().upper}: loaded ${guest.flat} (${guest.name}) — ${formatMemberBreakdown(guest.adults, guest.kids)}`, 'info');
         }
 
         renderAll();
@@ -1293,7 +1389,7 @@
               <div class="flex items-start gap-2">
                 <i data-lucide="${icon}" class="w-4 h-4 shrink-0 mt-0.5"></i>
                 <div>
-                  <p class="font-bold">${escapeHtml(log.flat)} &bull; ${escapeHtml(log.name)}</p>
+                  <p class="font-bold">${log.meal && MEALS[log.meal] ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold text-white mr-1" style="background:${MEALS[log.meal].color}">${MEALS[log.meal].upper}</span>` : ''}${escapeHtml(log.flat)} &bull; ${escapeHtml(log.name)}</p>
                   <p class="opacity-85">${escapeHtml(log.detail)}</p>
                 </div>
               </div>
@@ -1306,6 +1402,8 @@
 
       function renderRegistry() {
         const tbody = document.getElementById('registry-tbody');
+        const rml = document.getElementById('registry-meal-label');
+        if (rml) { rml.textContent = `Showing ${curMeal().upper} status`; rml.style.background = curMeal().color; }
         const q = state.search.trim().toLowerCase();
         const filtered = state.guests.filter(g => {
           const matchesFilter = state.filter === 'all' || g.status === state.filter;
@@ -1448,6 +1546,7 @@
       }
 
       function renderAll() {
+        renderMealSwitch();
         renderKPIs();
         renderTicketStage();
         renderActivityLog();
@@ -1572,23 +1671,38 @@
 
       function exportAttendanceReport() {
         if (typeof XLSX === 'undefined') return;
-        const rows = state.guests.map(g => ({
-          'Pass ID': g.id,
-          'Flat No': g.flat,
-          'Family Name': g.name,
-          'Mobile Number': g.mobile || 'Not available',
-          'Registered Adults': g.adults,
-          'Registered Kids': g.kids,
-          'Reported Adults': g.reportedAdults || 0,
-          'Reported Kids': g.reportedKids || 0,
-          'Total Reported': g.reported || 0,
-          'Amount (Rs)': g.adults * ADULT_FEE + g.kids * KID_FEE,
-          'Notes / Payment': g.note || '-',
-          'Status': g.status.toUpperCase(),
-          'Redeemed Time': g.redeemedAt || '-'
-        }));
+        stashActiveMeal();
+        const rows = state.guests.map(g => {
+          const sn = g.meals.snacks, dn = g.meals.dinner;
+          return {
+            'Pass ID': g.id,
+            'Flat No': g.flat,
+            'Family Name': g.name,
+            'Mobile Number': g.mobile || 'Not available',
+            'Registered Adults': g.adults,
+            'Registered Kids': g.kids,
+            'Amount (Rs)': g.adults * ADULT_FEE + g.kids * KID_FEE,
+            'Snacks Adults': sn.reportedAdults || 0,
+            'Snacks Kids': sn.reportedKids || 0,
+            'Snacks Total': sn.reported || 0,
+            'Snacks Status': String(sn.status || 'pending').toUpperCase(),
+            'Snacks Time': sn.redeemedAt || '-',
+            'Dinner Adults': dn.reportedAdults || 0,
+            'Dinner Kids': dn.reportedKids || 0,
+            'Dinner Total': dn.reported || 0,
+            'Dinner Status': String(dn.status || 'pending').toUpperCase(),
+            'Dinner Time': dn.redeemedAt || '-',
+            'Notes / Payment': g.note || '-'
+          };
+        });
         const ws = XLSX.utils.json_to_sheet(rows);
         const wb = XLSX.utils.book_new();
+        const S = mealStats('snacks'), D = mealStats('dinner');
+        const summary = XLSX.utils.json_to_sheet([
+          { 'Meal': 'DINNER (for caterer)', 'Adults Served': D.adults, 'Kids Served': D.kids, 'Total Served': D.heads, 'Registered': D.paid, 'Families Fully Done': D.done, 'Families Partial': D.partial, 'Families': D.families },
+          { 'Meal': 'SNACKS', 'Adults Served': S.adults, 'Kids Served': S.kids, 'Total Served': S.heads, 'Registered': S.paid, 'Families Fully Done': S.done, 'Families Partial': S.partial, 'Families': S.families }
+        ]);
+        XLSX.utils.book_append_sheet(wb, summary, 'Meal_Summary');
         XLSX.utils.book_append_sheet(wb, ws, 'Attendance_Report');
         XLSX.writeFile(wb, 'Godrej_Ananda_Attendance_Report.xlsx');
         showToast('Exported attendance report (.xlsx).', 'success');
@@ -1934,6 +2048,10 @@
         btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
       });
 
+      document.querySelectorAll('.meal-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchMeal(btn.getAttribute('data-meal')));
+      });
+
       document.getElementById('lookup-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const input = document.getElementById('lookup-input');
@@ -1996,7 +2114,9 @@
         resetModal.classList.remove('flex');
       });
       document.getElementById('btn-confirm-reset').addEventListener('click', () => {
-        state.guests = DEFAULT_GUESTS.map(g => ({ ...g }));
+        state.guests = DEFAULT_GUESTS.map(g => ({ ...g, meals: undefined }));
+        state.guests.forEach(ensureMeals);
+        applyActiveMeal();
         state.selectedId = 'NYE31-E0508';
         state.reportedAdultsInput = 2;
         state.reportedKidsInput = 0;
